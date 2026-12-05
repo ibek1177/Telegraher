@@ -4878,6 +4878,21 @@ public class NotificationsController extends BaseController implements Notificat
                 FileLog.d("showExtraNotifications: sortedDialogs += " + dialog_id);
                 sortedDialogs.add(new DialogKey(dialog_id, topicId, false));
             }
+            // graher: одно и то же сообщение (чаще всего голосовое: пуш + настоящее сообщение,
+            // плюс повторный показ после загрузки аудио) не должно попадать в уведомление дважды
+            boolean duplicate = false;
+            if (!messageObject.isStoryPush && messageObject.getId() != 0) {
+                for (int i = 0; i < arrayList.size(); i++) {
+                    if (arrayList.get(i).getId() == messageObject.getId()) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+            }
+            if (duplicate) {
+                FileLog.d("showExtraNotifications: skip duplicate message " + messageObject.getId() + " in " + dialog_id);
+                continue;
+            }
             arrayList.add(messageObject);
         }
 
@@ -5498,13 +5513,10 @@ public class NotificationsController extends BaseController implements Notificat
                                         NotificationCompat.MessagingStyle.Message addedMessage = messages.get(messages.size() - 1);
                                         addedMessage.setData("audio/ogg", uri);
                                     }
-                                } else if (messageObject.getDocument() != null) {
-                                    String fileName = FileLoader.getAttachFileName(messageObject.getDocument());
-                                    if (!pendingVoiceLoads.contains(fileName)) {
-                                        pendingVoiceLoads.add(fileName);
-                                        getFileLoader().loadFile(messageObject.getDocument(), messageObject, FileLoader.PRIORITY_HIGH, 0);
-                                    }
                                 }
+                                // graher: раньше здесь голосовое докачивалось и уведомление публиковалось
+                                // заново — на HyperOS/MIUI это давало «2» вместо одного сообщения.
+                                // Теперь кнопка прослушивания появляется, только если файл уже скачан.
                             }
                         }
                     } else {
