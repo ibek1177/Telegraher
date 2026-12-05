@@ -1753,6 +1753,198 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
     }
 
+    // ===== graher: deleted messages (forward / reply like ayugram) =====
+
+    private static boolean graherIsDeleted(MessageObject messageObject) {
+        return messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.isDeleted;
+    }
+
+    private File graherFindLocalFile(MessageObject messageObject) {
+        try {
+            TLRPC.Message owner = messageObject.messageOwner;
+            if (owner.attachPath != null && owner.attachPath.length() > 0) {
+                File f = new File(owner.attachPath);
+                if (f.exists() && f.length() > 0) {
+                    return f;
+                }
+            }
+            File f = getFileLoader().getPathToMessage(owner);
+            if (f != null && f.exists() && f.length() > 0) {
+                return f;
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * Server can't forward a message that doesn't exist anymore, so deleted (saved locally) messages are
+     * re-sent as a copy: text as text, media from the local cache (re-upload) or, if not cached,
+     * by the old file reference (works while the reference is still alive).
+     */
+    private void graherResendDeletedAsCopy(MessageObject msgObj, long peer, MessageObject replyToTopMsg, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        TLRPC.Message owner = msgObj.messageOwner;
+        TLRPC.MessageMedia media = owner.media;
+        String text = owner.message;
+        ArrayList<TLRPC.MessageEntity> entities = owner.entities != null ? new ArrayList<>(owner.entities) : null;
+        boolean hasMedia = media != null && !(media instanceof TLRPC.TL_messageMediaEmpty) && !(media instanceof TLRPC.TL_messageMediaWebPage);
+
+        SendMessageParams params = null;
+        if (!hasMedia) {
+            if (TextUtils.isEmpty(text)) {
+                return;
+            }
+            TLRPC.WebPage webPage = media != null ? media.webpage : null;
+            params = SendMessageParams.of(text, peer, null, replyToTopMsg, webPage, webPage != null, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+        } else {
+            String caption = hideCaption ? null : text;
+            ArrayList<TLRPC.MessageEntity> captionEntities = hideCaption ? null : entities;
+            File local = graherFindLocalFile(msgObj);
+            String path = local != null ? local.getAbsolutePath() : null;
+            if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo) {
+                TLRPC.TL_photo photo = null;
+                if (path != null) {
+                    photo = generatePhotoSizes(path, null);
+                }
+                if (photo == null) {
+                    photo = (TLRPC.TL_photo) media.photo;
+                    path = null;
+                }
+                params = SendMessageParams.of(photo, path, peer, null, replyToTopMsg, caption, captionEntities, null, null, notify, scheduleDate, scheduleRepeatPeriod, 0, null, false, media.spoiler);
+            } else if (media.document instanceof TLRPC.TL_document) {
+                TLRPC.TL_document original = (TLRPC.TL_document) media.document;
+                TLRPC.TL_document document;
+                if (path != null) {
+                    document = new TLRPC.TL_document();
+                    document.dc_id = Integer.MIN_VALUE;
+                    document.id = SharedConfig.getLastLocalId();
+                    document.user_id = getUserConfig().getClientUserId();
+                    document.mime_type = original.mime_type;
+                    document.file_reference = new byte[0];
+                    document.date = getConnectionsManager().getCurrentTime();
+                    document.size = local.length();
+                    document.attributes.addAll(original.attributes);
+                    SharedConfig.saveConfig();
+                } else {
+                    document = original;
+                }
+                HashMap<String, String> sendParams = null;
+                if (path != null) {
+                    sendParams = new HashMap<>();
+                    sendParams.put("originalPath", path);
+                }
+                params = SendMessageParams.of(document, null, path, peer, null, replyToTopMsg, caption, captionEntities, null, sendParams, notify, scheduleDate, scheduleRepeatPeriod, 0, null, null, false, media.spoiler);
+            } else if (media instanceof TLRPC.TL_messageMediaGeo || media instanceof TLRPC.TL_messageMediaVenue) {
+                params = SendMessageParams.of(media, peer, null, replyToTopMsg, null, null, notify, scheduleDate, scheduleRepeatPeriod);
+            } else {
+                CharSequence fallback = !TextUtils.isEmpty(text) ? text : msgObj.messageText;
+                if (TextUtils.isEmpty(fallback)) {
+                    return;
+                }
+                params = SendMessageParams.of(fallback.toString(), peer, null, replyToTopMsg, null, false, !TextUtils.isEmpty(text) ? entities : null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+            }
+        }
+        if (params != null) {
+            params.monoForumPeer = monoForumPeerId;
+            params.suggestionParams = suggestionParams;
+            sendMessage(params);
+        }
+    }
+
+    private String graherSenderName(MessageObject messageObject) {
+        try {
+            long fromId = messageObject.getFromChatId();
+            if (fromId == 0) {
+                fromId = messageObject.getDialogId();
+            }
+            if (fromId > 0) {
+                TLRPC.User user = getMessagesController().getUser(fromId);
+                if (user != null) {
+                    return UserObject.getUserName(user);
+                }
+            } else if (fromId < 0) {
+                TLRPC.Chat chat = getMessagesController().getChat(-fromId);
+                if (chat != null) {
+                    return chat.title;
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
+    /**
+     * Replying to a message that is gone on the server fails, so the reply is replaced by a quote
+     * (blockquote with the sender name and the deleted text) on top of the new message.
+     */
+    private void graherConvertDeletedReplyToQuote(SendMessageParams p) {
+        MessageObject deleted = p.replyToMsg;
+        p.replyToMsg = null;
+        p.replyQuote = null;
+        if (p.replyToTopMsg == deleted) {
+            p.replyToTopMsg = null;
+        }
+
+        CharSequence body = !TextUtils.isEmpty(deleted.messageOwner.message) ? deleted.messageOwner.message : deleted.messageText;
+        String bodyStr = body == null ? "" : body.toString().trim();
+        if (bodyStr.length() > 200) {
+            bodyStr = bodyStr.substring(0, 200) + "…";
+        }
+        String name = graherSenderName(deleted);
+        StringBuilder quote = new StringBuilder();
+        if (!TextUtils.isEmpty(name)) {
+            quote.append(name);
+            if (bodyStr.length() > 0) {
+                quote.append("\n");
+            }
+        }
+        quote.append(bodyStr);
+        if (quote.length() == 0) {
+            return;
+        }
+
+        boolean isText = p.message != null;
+        if (!isText) {
+            // only photos and non-sticker documents can carry a caption
+            boolean captionable = p.photo != null || p.document != null && !MessageObject.isStickerDocument(p.document) && !MessageObject.isAnimatedStickerDocument(p.document, true) && !MessageObject.isRoundVideoDocument(p.document);
+            if (!captionable) {
+                return;
+            }
+        }
+        String target = isText ? p.message : (p.caption != null ? p.caption : "");
+        String prefix = quote.toString();
+        String result = prefix + (target.length() > 0 ? "\n" + target : "");
+        int shift = result.length() - target.length();
+
+        ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
+        TLRPC.TL_messageEntityBlockquote blockquote = new TLRPC.TL_messageEntityBlockquote();
+        blockquote.offset = 0;
+        blockquote.length = prefix.length();
+        entities.add(blockquote);
+        if (!TextUtils.isEmpty(name)) {
+            TLRPC.TL_messageEntityBold bold = new TLRPC.TL_messageEntityBold();
+            bold.offset = 0;
+            bold.length = name.length();
+            entities.add(bold);
+        }
+        if (p.entities != null) {
+            for (TLRPC.MessageEntity entity : p.entities) {
+                entity.offset += shift;
+                entities.add(entity);
+            }
+        }
+        p.entities = entities;
+        if (isText) {
+            p.message = result;
+        } else {
+            p.caption = result;
+        }
+    }
+
+    // ===== /graher =====
+
     public void processForwardFromMyName(MessageObject messageObject, long did, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
         if (messageObject == null) {
             return;
@@ -2140,6 +2332,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             long lastGroupedId;
             for (int a = 0; a < messages.size(); a++) {
                 MessageObject msgObj = messages.get(a);
+                if (graherIsDeleted(msgObj) && msgObj.getId() > 0) {
+                    graherResendDeletedAsCopy(msgObj, peer, replyToTopMsg, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, monoForumPeerId, suggestionParams);
+                    continue;
+                }
                 if (msgObj.getId() <= 0 || msgObj.needDrawBluredPreview()) {
                     if (msgObj.type == MessageObject.TYPE_TEXT && !TextUtils.isEmpty(msgObj.messageText)) {
                         TLRPC.WebPage webPage = msgObj.messageOwner.media != null ? msgObj.messageOwner.media.webpage : null;
@@ -4177,6 +4373,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        if (sendMessageParams.retryMessageObject == null && graherIsDeleted(sendMessageParams.replyToMsg) && !DialogObject.isEncryptedDialog(sendMessageParams.peer)) {
+            graherConvertDeletedReplyToQuote(sendMessageParams);
+        }
         String message = sendMessageParams.message;
         String caption = sendMessageParams.caption;
         TLRPC.MessageMedia location = sendMessageParams.location;

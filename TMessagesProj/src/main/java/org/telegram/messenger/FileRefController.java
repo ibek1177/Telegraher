@@ -1052,7 +1052,19 @@ public class FileRefController extends BaseController {
                 FileLoadOperation fileLoadOperation = (FileLoadOperation) args[1];
                 fileLoadOperation.requestingReference = false;
                 FileLog.e("debug_loading: " + fileLoadOperation.getCacheFileFinal().getName() + " reference can't update: fail operation ");
-                fileLoadOperation.onFail(false, 0);
+                int failReason = 0;
+                Object parent = fileLoadOperation.parentObject;
+                if (parent instanceof MessageObject && ((MessageObject) parent).messageOwner != null && ((MessageObject) parent).messageOwner.isDeleted) {
+                    // graher: the message is gone on the server, the reference will never come back.
+                    // Remember the file so it is not retried in a loop, and explain it once.
+                    String fileName = fileLoadOperation.getFileName();
+                    boolean firstTime = !getFileLoader().graherIsDeadFile(fileName);
+                    getFileLoader().graherMarkDeadFile(fileName);
+                    if (firstTime) {
+                        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, org.telegram.ui.Components.Bulletin.TYPE_ERROR, LocaleController.getString(R.string.GraherDeletedMediaUnavailable)));
+                    }
+                }
+                fileLoadOperation.onFail(false, failReason);
             }
         }
     }

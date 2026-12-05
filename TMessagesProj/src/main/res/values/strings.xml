@@ -11182,4 +11182,7 @@
     <string name="ArticleAIPrompt">Write a prompt...</string>
     <string name="ArticleAIGenerate">Generate</string>
     <string name="ArticleAIAddToPage">Add to Page</string>
+    <string name="GraherDeletedMediaUnavailable">This media was deleted before it was downloaded, Telegram no longer gives access to it</string>
+    <string name="GraherCopyPhoto">Copy photo</string>
+    <string name="GraherPhotoCopied">Photo copied to clipboard</string>
 </resources>

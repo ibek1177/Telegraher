@@ -1240,6 +1240,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GHOST_EDIT_HISTORY = 900;
     public final static int OPTION_GHOST_DOWNLOAD = 901;
     public final static int OPTION_GHOST_REMIND = 902;
+    public final static int OPTION_GHOST_COPY_PHOTO = 903;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -33204,6 +33205,33 @@ public class ChatActivity extends BaseFragment implements
         showDialog(b.create());
     }
 
+    // graher: copy the picture itself (not a link) so it can be pasted into any app
+    private void graherCopyPhotoToClipboard(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null || getParentActivity() == null) {
+            return;
+        }
+        try {
+            File file = null;
+            if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+                file = new File(messageObject.messageOwner.attachPath);
+            }
+            if (file == null || !file.exists()) {
+                file = getFileLoader().getPathToMessage(messageObject.messageOwner);
+            }
+            if (file == null || !file.exists()) {
+                BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.PleaseDownload), themeDelegate).show();
+                return;
+            }
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(getParentActivity(), ApplicationLoader.getApplicationId() + ".provider", file);
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getParentActivity().getSystemService(Context.CLIPBOARD_SERVICE);
+            android.content.ClipData clip = android.content.ClipData.newUri(getParentActivity().getContentResolver(), "image", uri);
+            clipboard.setPrimaryClip(clip);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.GraherPhotoCopied)).show();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
             return;
@@ -33212,6 +33240,10 @@ public class ChatActivity extends BaseFragment implements
         switch (option) {
             case OPTION_GHOST_EDIT_HISTORY: {
                 com.ibek.ghost.EditHistoryDialog.show(this, selectedObject);
+                break;
+            }
+            case OPTION_GHOST_COPY_PHOTO: {
+                graherCopyPhotoToClipboard(selectedObject);
                 break;
             }
             case OPTION_GHOST_DOWNLOAD: {
@@ -45771,6 +45803,9 @@ public class ChatActivity extends BaseFragment implements
                             icons.add(R.drawable.msg_shareout);
                         } else {
                             if (!selectedObject.needDrawBluredPreview()) {
+                                items.add(LocaleController.getString(R.string.GraherCopyPhoto));
+                                options.add(OPTION_GHOST_COPY_PHOTO);
+                                icons.add(R.drawable.msg_copy);
                                 items.add(LocaleController.getString(R.string.SaveToGallery));
                                 options.add(OPTION_SAVE_TO_GALLERY);
                                 icons.add(R.drawable.msg_gallery);
@@ -45977,6 +46012,9 @@ public class ChatActivity extends BaseFragment implements
                         options.add(OPTION_SHARE);
                         icons.add(R.drawable.msg_shareout);
                     } else {
+                        items.add(LocaleController.getString(R.string.GraherCopyPhoto));
+                        options.add(OPTION_GHOST_COPY_PHOTO);
+                        icons.add(R.drawable.msg_copy);
                         items.add(LocaleController.getString(R.string.SaveToGallery));
                         options.add(OPTION_SAVE_TO_GALLERY);
                         icons.add(R.drawable.msg_gallery);

@@ -778,8 +778,43 @@ public class FileLoader extends BaseController {
         return null;
     }
 
+    // ===== graher: media of deleted messages =====
+    // Files whose reference can't be refreshed any more because the parent message was deleted on the server.
+    // Retrying them only spams "message doesn't exist" errors, so they are failed silently after the first time.
+    private final java.util.Set<String> graherDeadFiles = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    public void graherMarkDeadFile(String fileName) {
+        if (fileName != null) {
+            graherDeadFiles.add(fileName);
+        }
+    }
+
+    public boolean graherIsDeadFile(String fileName) {
+        return fileName != null && graherDeadFiles.contains(fileName);
+    }
+
+    private boolean graherSkipDeadFile(Object parentObject, String fileName) {
+        if (!(parentObject instanceof MessageObject)) {
+            return false;
+        }
+        MessageObject messageObject = (MessageObject) parentObject;
+        if (messageObject.messageOwner == null || !messageObject.messageOwner.isDeleted || !graherIsDeadFile(fileName)) {
+            return false;
+        }
+        fileLoaderQueue.postRunnable(() -> {
+            if (delegate != null) {
+                delegate.fileDidFailedLoad(fileName, 0);
+            }
+        });
+        return true;
+    }
+    // ===== /graher =====
+
     public void loadFile(ImageLocation imageLocation, Object parentObject, String ext, int priority, int cacheType) {
         if (imageLocation == null) {
+            return;
+        }
+        if (imageLocation.location != null && graherSkipDeadFile(parentObject, getAttachFileName(imageLocation.location, ext))) {
             return;
         }
         if (cacheType == 0 && (imageLocation.isEncrypted() || imageLocation.photoSize != null && imageLocation.getSize() == 0)) {
@@ -797,6 +832,9 @@ public class FileLoader extends BaseController {
 
     public void loadFile(TLRPC.Document document, Object parentObject, int priority, int cacheType) {
         if (document == null) {
+            return;
+        }
+        if (graherSkipDeadFile(parentObject, getAttachFileName(document))) {
             return;
         }
         if (cacheType == 0 && document.key != null) {

@@ -14659,10 +14659,11 @@ public class MessagesStorage extends BaseController {
             String ids = TextUtils.join(",", messages);
             List<Long> dialogsToUpdate = new ArrayList<>();
             if (dialogId != 0) {
-                cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, mid FROM messages_v2 WHERE mid IN(%s) AND uid = %d", ids, dialogId));
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s) AND uid = %d", ids, dialogId));
             } else {
-                cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, mid FROM messages_v2 WHERE mid IN(%s) AND is_channel = 0", ids));
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, mid, data FROM messages_v2 WHERE mid IN(%s) AND is_channel = 0", ids));
             }
+            ArrayList<TLRPC.Message> withMedia = new ArrayList<>();
             while (cursor.next()) {
                 try {
                     long did = cursor.longValue(0);
@@ -14671,14 +14672,66 @@ public class MessagesStorage extends BaseController {
                 } catch (Exception e) {
                     //we don't care, made to ignore unique key errors
                 }
+                try {
+                    NativeByteBuffer data = cursor.byteBufferValue(2);
+                    if (data != null) {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message != null) {
+                            message.readAttachPath(data, getUserConfig().clientUserId);
+                            if (message.media != null && (message.media.photo != null || message.media.document != null)) {
+                                message.isDeleted = true;
+                                withMedia.add(message);
+                            }
+                        }
+                        data.reuse();
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
             }
             cursor.dispose();
+            graherSaveDeletedMedia(withMedia);
             updateWidgets(dialogsToUpdate);
             return dialogsToUpdate;
         } catch (Exception e) {
             FileLog.e(e);
         }
         return null;
+    }
+
+    // graher: like ayugram, grab the media of a just-deleted message while its file reference still works,
+    // otherwise it can't be opened later (Telegram refuses to refresh references of deleted messages)
+    private static final long GRAHER_DELETED_MEDIA_MAX_SIZE = 200L * 1024 * 1024;
+
+    private void graherSaveDeletedMedia(ArrayList<TLRPC.Message> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (int i = 0; i < messages.size(); i++) {
+                try {
+                    TLRPC.Message message = messages.get(i);
+                    MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+                    if (messageObject.mediaExists || getFileLoader().getPathToMessage(message).exists()) {
+                        continue;
+                    }
+                    if (message.media.document != null) {
+                        TLRPC.Document document = message.media.document;
+                        if (document.size > GRAHER_DELETED_MEDIA_MAX_SIZE || messageObject.isAnyKindOfSticker()) {
+                            continue;
+                        }
+                        getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_NORMAL, 0);
+                    } else if (message.media.photo != null) {
+                        TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(message.media.photo.sizes, AndroidUtilities.getPhotoSize());
+                        if (size != null) {
+                            getFileLoader().loadFile(ImageLocation.getForObject(size, message.media.photo), messageObject, "jpg", FileLoader.PRIORITY_NORMAL, 0);
+                        }
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        });
     }
 
     public List<Long> markMessagesAsIsDeleted(Long dialogId, List<Integer> messages, boolean useQueue) {

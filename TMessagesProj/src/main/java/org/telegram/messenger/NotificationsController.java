@@ -3296,7 +3296,10 @@ public class NotificationsController extends BaseController implements Notificat
             String path = (String) args[0];
             notificationsQueue.postRunnable(() -> {
                 if (pendingVoiceLoads.remove(path)) {
-                    showOrUpdateNotification(true);
+                    // graher: the voice file was loaded only to attach a play button to the
+                    // already shown notification. Re-posting it with notifyAboutLast=true made
+                    // Android alert (heads-up + sound) a second time for the same voice message.
+                    showOrUpdateNotification(false);
                 }
             });
         }
