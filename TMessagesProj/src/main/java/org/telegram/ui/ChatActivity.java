@@ -1241,6 +1241,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GHOST_DOWNLOAD = 901;
     public final static int OPTION_GHOST_REMIND = 902;
     public final static int OPTION_GHOST_COPY_PHOTO = 903;
+    public final static int OPTION_GHOST_TRANSCRIBE = 904;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -4052,6 +4053,8 @@ public class ChatActivity extends BaseFragment implements
                     showGhostChatDialog();
                 } else if (id == 951) {
                     showCardsPicker();
+                } else if (id == 954) {
+                    com.ibek.ghost.ChatExport.showOptions(ChatActivity.this, dialog_id);
                 } else if (id == 953) {
                     openContactNote();
                 } else if (id == 888) {
@@ -4513,6 +4516,9 @@ public class ChatActivity extends BaseFragment implements
         if (headerItem != null && dialog_id != 0 && chatMode == 0) {
             headerItem.addSubItem(950, R.drawable.msg_stories_stealth, LocaleController.getString(R.string.GhostChatMenu));
             headerItem.addSubItem(951, R.drawable.msg_copy, LocaleController.getString(R.string.GhostCardsMenu));
+            if (!DialogObject.isEncryptedDialog(dialog_id)) {
+                headerItem.addSubItem(954, R.drawable.msg_download, LocaleController.getString(R.string.GhostExportMenu));
+            }
             if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot) {
                 headerItem.addSubItem(953, R.drawable.msg_edit, LocaleController.getString(R.string.GhostNoteMenu));
             }
@@ -30867,6 +30873,12 @@ public class ChatActivity extends BaseFragment implements
                 options.add(OPTION_GHOST_DOWNLOAD);
                 icons.add(R.drawable.msg_download);
             }
+            if (com.ibek.ghost.VoiceToText.canTranscribe(selectedObject) && !options.contains(OPTION_GHOST_TRANSCRIBE)
+                    && !(selectedObject.messageOwner.voiceTranscriptionOpen && selectedObject.messageOwner.voiceTranscription != null)) {
+                items.add(LocaleController.getString(R.string.GhostSttMenu));
+                options.add(OPTION_GHOST_TRANSCRIBE);
+                icons.add(R.drawable.msg_text_outlined);
+            }
             if (selectedObject != null && !selectedObject.scheduled && !options.contains(OPTION_GHOST_REMIND)) {
                 items.add(LocaleController.getString(R.string.GhostRemindMenu));
                 options.add(OPTION_GHOST_REMIND);
@@ -33249,6 +33261,10 @@ public class ChatActivity extends BaseFragment implements
         switch (option) {
             case OPTION_GHOST_EDIT_HISTORY: {
                 com.ibek.ghost.EditHistoryDialog.show(this, selectedObject);
+                break;
+            }
+            case OPTION_GHOST_TRANSCRIBE: {
+                com.ibek.ghost.VoiceToText.transcribe(this, selectedObject);
                 break;
             }
             case OPTION_GHOST_COPY_PHOTO: {

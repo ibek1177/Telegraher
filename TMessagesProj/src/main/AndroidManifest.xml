@@ -638,6 +638,7 @@
 
         <receiver android:name=".WearReplyReceiver" android:enabled="true"/>
         <receiver android:name="com.ibek.ghost.ReminderReceiver" android:enabled="true" android:exported="false"/>
+        <service android:name="com.ibek.ghost.ChatExportService" android:exported="false" android:foregroundServiceType="dataSync"/>
 
         <service
             android:name=".WearAuthListenerService"

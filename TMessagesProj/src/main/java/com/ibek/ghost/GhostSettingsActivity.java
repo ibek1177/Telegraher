@@ -139,6 +139,42 @@ public class GhostSettingsActivity extends BaseFragment {
         tplInfo.setText(LocaleController.getString(R.string.GhostTemplatesInfo));
         list.addView(tplInfo);
 
+        // Расшифровка голосовых (офлайн)
+        HeaderCell sttHeader = new HeaderCell(context);
+        sttHeader.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        sttHeader.setText(LocaleController.getString(R.string.GhostSttTitle));
+        list.addView(sttHeader);
+
+        final org.telegram.ui.Cells.TextCell sttLangCell = new org.telegram.ui.Cells.TextCell(context);
+        sttLangCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        sttLangCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttLang), sttLangValue(VoiceToText.lang()), R.drawable.msg_language, true);
+        sttLangCell.setOnClickListener(v -> {
+            String[] langs = {VoiceToText.LANG_RU, VoiceToText.LANG_UZ};
+            CharSequence[] titles = {sttLangValue(langs[0]), sttLangValue(langs[1])};
+            org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(context);
+            b.setTitle(LocaleController.getString(R.string.GhostSttLang));
+            b.setItems(titles, (d, which) -> {
+                VoiceToText.setLang(langs[which]);
+                sttLangCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttLang), sttLangValue(VoiceToText.lang()), R.drawable.msg_language, true);
+            });
+            showDialog(b.create());
+        });
+        list.addView(sttLangCell);
+
+        final org.telegram.ui.Cells.TextCell sttDeleteCell = new org.telegram.ui.Cells.TextCell(context);
+        sttDeleteCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        sttDeleteCell.setTextAndIcon(LocaleController.getString(R.string.GhostSttModelDelete), R.drawable.msg_delete, false);
+        sttDeleteCell.setOnClickListener(v -> {
+            VoiceToText.deleteModel(VoiceToText.lang());
+            sttLangCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttLang), sttLangValue(VoiceToText.lang()), R.drawable.msg_language, true);
+            android.widget.Toast.makeText(context, LocaleController.getString(R.string.Done), android.widget.Toast.LENGTH_SHORT).show();
+        });
+        list.addView(sttDeleteCell);
+
+        TextInfoPrivacyCell sttInfo = new TextInfoPrivacyCell(context);
+        sttInfo.setText(LocaleController.getString(R.string.GhostSttInfo));
+        list.addView(sttInfo);
+
         // Скачать «Сохранялку»
         org.telegram.ui.Cells.TextCell saverCell = new org.telegram.ui.Cells.TextCell(context);
         saverCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -307,6 +343,10 @@ public class GhostSettingsActivity extends BaseFragment {
             org.telegram.messenger.AndroidUtilities.showKeyboard(numberEt);
         } catch (Throwable ignore) {
         }
+    }
+
+    private static String sttLangValue(String lang) {
+        return VoiceToText.langTitle(lang) + " · " + LocaleController.getString(VoiceToText.modelReady(lang) ? R.string.GhostSttModelReady : R.string.GhostSttModelMissing);
     }
 
     private LinearLayout templatesBox;
