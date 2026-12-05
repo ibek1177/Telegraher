@@ -298,19 +298,21 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             end = getSelectionEnd();
         }
 
-        final CharSequence text = getText().subSequence(start, end);
+        if (start == end) {
+            // ничего не выделено — переводим весь текст
+            start = 0;
+            end = getText().length();
+        }
+        final int from = start, to = end;
+        final CharSequence text = getText().subSequence(from, to);
 
-        final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-
-        new TranslateAlert3(getContext(), lastFragment != null ? lastFragment.getResourceProvider() : null)
-            .setText(text)
-            .setOnUse(translatedText -> {
-                getText().replace(start, end, translatedText);
-                setSelection(start, start + translatedText.length());
-            })
-            .show();
-
-        setSelection(start, end);
+        // ghost: перевод через Google Translate с выбором языка
+        com.ibek.ghost.GoogleTranslate.pickAndTranslate(getContext(), text, translatedText -> {
+            if (from <= getText().length() && to <= getText().length()) {
+                getText().replace(from, to, translatedText);
+                setSelection(Math.min(getText().length(), from + translatedText.length()));
+            }
+        });
     }
 
     public void makeSelectedUrl() {

@@ -175,4 +175,9 @@
     <string name="GhostExportReply">ответ на сообщение</string>
     <string name="GhostExportDeleted">удалено</string>
     <string name="GhostExportEdited">изменено</string>
+    <string name="GhostTranslateMenu">Перевести</string>
+    <string name="GhostTranslateTo">Перевести на</string>
+    <string name="GhostTranslateFailed">Не удалось перевести. Проверь интернет.</string>
+    <string name="GhostTranslateMessage">Перевести (Google)</string>
+    <string name="GhostTranslateOther">Другой язык</string>
 </resources>

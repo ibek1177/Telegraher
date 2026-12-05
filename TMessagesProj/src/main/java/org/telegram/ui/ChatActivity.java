@@ -1242,6 +1242,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GHOST_REMIND = 902;
     public final static int OPTION_GHOST_COPY_PHOTO = 903;
     public final static int OPTION_GHOST_TRANSCRIBE = 904;
+    public final static int OPTION_GHOST_TRANSLATE = 905;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -27495,6 +27496,8 @@ public class ChatActivity extends BaseFragment implements
             menu.removeItem(android.R.id.shareText);
         }
         int order = 6;
+        // ghost: перевод выделенного текста (Google Translate)
+        menu.add(Menu.NONE, R.id.menu_translate, 5, LocaleController.getString(R.string.GhostTranslateMenu));
         if (chat) {
             menu.add(R.id.menu_groupbolditalic, R.id.menu_quote, order++, LocaleController.getString(R.string.Quote));
         }
@@ -30873,6 +30876,12 @@ public class ChatActivity extends BaseFragment implements
                 options.add(OPTION_GHOST_DOWNLOAD);
                 icons.add(R.drawable.msg_download);
             }
+            if (selectedObject != null && selectedObject.messageOwner != null && !TextUtils.isEmpty(selectedObject.messageOwner.message)
+                    && !options.contains(OPTION_GHOST_TRANSLATE)) {
+                items.add(LocaleController.getString(R.string.GhostTranslateMessage));
+                options.add(OPTION_GHOST_TRANSLATE);
+                icons.add(R.drawable.msg_translate);
+            }
             if (com.ibek.ghost.VoiceToText.canTranscribe(selectedObject) && !options.contains(OPTION_GHOST_TRANSCRIBE)
                     && !(selectedObject.messageOwner.voiceTranscriptionOpen && selectedObject.messageOwner.voiceTranscription != null)) {
                 items.add(LocaleController.getString(R.string.GhostSttMenu));
@@ -33261,6 +33270,12 @@ public class ChatActivity extends BaseFragment implements
         switch (option) {
             case OPTION_GHOST_EDIT_HISTORY: {
                 com.ibek.ghost.EditHistoryDialog.show(this, selectedObject);
+                break;
+            }
+            case OPTION_GHOST_TRANSLATE: {
+                if (selectedObject != null && selectedObject.messageOwner != null) {
+                    com.ibek.ghost.GoogleTranslate.showForMessage(this, selectedObject.messageOwner.message);
+                }
                 break;
             }
             case OPTION_GHOST_TRANSCRIBE: {
