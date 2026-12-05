@@ -7330,6 +7330,11 @@ public class ChatActivity extends BaseFragment implements
                         hideFieldPanel(false);
                     }
                 }
+            } else if (object instanceof String && mentionContainer.getAdapter().isBotCommands() && com.ibek.ghost.Templates.findByCommand((String) object) != null) {
+                // ghost: шаблон ответа — подставить текст в поле ввода
+                chatActivityEnterView.setFieldText(com.ibek.ghost.Templates.findByCommand((String) object).text);
+                chatActivityEnterView.getEditField().setSelection(chatActivityEnterView.getEditField().length());
+                mentionContainer.updateVisibility(false);
             } else if (object instanceof String) {
                 if (mentionContainer.getAdapter().isBotCommands()) {
                     if (chatMode == MODE_SCHEDULED) {
@@ -7451,6 +7456,10 @@ public class ChatActivity extends BaseFragment implements
                     }
                     return false;
                 }
+            } else if (object instanceof String && mentionContainer.getAdapter().isBotCommands() && com.ibek.ghost.Templates.findByCommand((String) object) != null) {
+                chatActivityEnterView.setFieldText(com.ibek.ghost.Templates.findByCommand((String) object).text);
+                mentionContainer.updateVisibility(false);
+                return true;
             } else if (object instanceof String) {
                 if (mentionContainer.getAdapter().isBotCommands()) {
                     if (URLSpanBotCommand.enabled) {

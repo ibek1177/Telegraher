@@ -1034,6 +1034,16 @@ public class NotificationsController extends BaseController implements Notificat
             }
         }
 
+        // ghost: скрытые чаты не присылают уведомлений совсем
+        if (messageObjects != null) {
+            for (int i = messageObjects.size() - 1; i >= 0; i--) {
+                MessageObject mo = messageObjects.get(i);
+                if (mo != null && com.ibek.ghost.HiddenChats.isHidden(currentAccount, mo.getDialogId())) {
+                    messageObjects.remove(i);
+                }
+            }
+        }
+
         if (messageObjects.isEmpty()) {
             if (countDownLatch != null) {
                 countDownLatch.countDown();
@@ -1496,6 +1506,30 @@ public class NotificationsController extends BaseController implements Notificat
         getMessagesController().putUsers(users, true);
         getMessagesController().putChats(chats, true);
         getMessagesController().putEncryptedChats(encryptedChats, true);
+        // ghost: не поднимать уведомления скрытых чатов после перезапуска
+        if (messages != null) {
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                TLRPC.Message m = messages.get(i);
+                if (m != null && com.ibek.ghost.HiddenChats.isHidden(currentAccount, MessageObject.getDialogId(m))) {
+                    messages.remove(i);
+                }
+            }
+        }
+        if (push != null) {
+            for (int i = push.size() - 1; i >= 0; i--) {
+                MessageObject mo = push.get(i);
+                if (mo != null && com.ibek.ghost.HiddenChats.isHidden(currentAccount, mo.getDialogId())) {
+                    push.remove(i);
+                }
+            }
+        }
+        if (dialogs != null) {
+            for (int i = dialogs.size() - 1; i >= 0; i--) {
+                if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, dialogs.keyAt(i))) {
+                    dialogs.removeAt(i);
+                }
+            }
+        }
 
         notificationsQueue.postRunnable(() -> {
             pushDialogs.clear();

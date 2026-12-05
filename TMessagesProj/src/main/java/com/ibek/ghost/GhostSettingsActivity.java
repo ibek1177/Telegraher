@@ -124,6 +124,21 @@ public class GhostSettingsActivity extends BaseFragment {
         cardsInfo.setText(LocaleController.getString(R.string.GhostCardsInfo));
         list.addView(cardsInfo);
 
+        // Шаблоны ответов
+        HeaderCell tplHeader = new HeaderCell(context);
+        tplHeader.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        tplHeader.setText(LocaleController.getString(R.string.GhostTemplates));
+        list.addView(tplHeader);
+
+        templatesBox = new LinearLayout(context);
+        templatesBox.setOrientation(LinearLayout.VERTICAL);
+        list.addView(templatesBox);
+        refreshTemplates(context);
+
+        TextInfoPrivacyCell tplInfo = new TextInfoPrivacyCell(context);
+        tplInfo.setText(LocaleController.getString(R.string.GhostTemplatesInfo));
+        list.addView(tplInfo);
+
         // Скачать «Сохранялку»
         org.telegram.ui.Cells.TextCell saverCell = new org.telegram.ui.Cells.TextCell(context);
         saverCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -290,6 +305,84 @@ public class GhostSettingsActivity extends BaseFragment {
         try {
             numberEt.requestFocus();
             org.telegram.messenger.AndroidUtilities.showKeyboard(numberEt);
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private LinearLayout templatesBox;
+
+    private void refreshTemplates(Context context) {
+        if (templatesBox == null) {
+            return;
+        }
+        templatesBox.removeAllViews();
+        java.util.ArrayList<Templates.Item> items = Templates.list();
+        for (int i = 0; i < items.size(); i++) {
+            final int idx = i;
+            Templates.Item it = items.get(i);
+            org.telegram.ui.Cells.TextCell c = new org.telegram.ui.Cells.TextCell(context);
+            c.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            String preview = it.text.replace('\n', ' ');
+            if (preview.length() > 40) {
+                preview = preview.substring(0, 40) + "…";
+            }
+            c.setTextAndValueAndIcon("/" + it.name, preview, R.drawable.msg_edit, true);
+            c.setOnClickListener(v -> showTemplateDialog(context, idx));
+            templatesBox.addView(c);
+        }
+        org.telegram.ui.Cells.TextCell add = new org.telegram.ui.Cells.TextCell(context);
+        add.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        add.setTextAndIcon(LocaleController.getString(R.string.GhostTemplateAdd), R.drawable.msg_add, false);
+        add.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
+        add.setOnClickListener(v -> showTemplateDialog(context, -1));
+        templatesBox.addView(add);
+    }
+
+    private void showTemplateDialog(Context context, int index) {
+        Templates.Item existing = null;
+        java.util.ArrayList<Templates.Item> items = Templates.list();
+        if (index >= 0 && index < items.size()) {
+            existing = items.get(index);
+        }
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = org.telegram.messenger.AndroidUtilities.dp(22);
+        box.setPadding(pad, org.telegram.messenger.AndroidUtilities.dp(6), pad, 0);
+
+        final org.telegram.ui.Components.EditTextBoldCursor nameEt = makeCardField(context, existing != null ? existing.name : "", R.string.GhostTemplateNameHint, false);
+        final org.telegram.ui.Components.EditTextBoldCursor textEt = makeCardField(context, existing != null ? existing.text : "", R.string.GhostTemplateTextHint, false);
+        textEt.setSingleLine(false);
+        textEt.setMaxLines(8);
+        textEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = org.telegram.messenger.AndroidUtilities.dp(8);
+        box.addView(nameEt, lp);
+        box.addView(textEt, lp);
+
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(context);
+        b.setTitle(LocaleController.getString(existing == null ? R.string.GhostTemplateAdd : R.string.GhostTemplateEdit));
+        b.setView(box);
+        b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+            String name = Templates.normalizeName(fieldText(nameEt));
+            String text = fieldText(textEt);
+            if (name.isEmpty() || text.trim().isEmpty()) {
+                return;
+            }
+            Templates.put(index, name, text);
+            refreshTemplates(context);
+        });
+        if (existing != null) {
+            b.setNeutralButton(LocaleController.getString(R.string.Delete), (d, w) -> {
+                Templates.remove(index);
+                refreshTemplates(context);
+            });
+        }
+        b.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(b.create());
+        try {
+            nameEt.requestFocus();
+            org.telegram.messenger.AndroidUtilities.showKeyboard(nameEt);
         } catch (Throwable ignore) {
         }
     }

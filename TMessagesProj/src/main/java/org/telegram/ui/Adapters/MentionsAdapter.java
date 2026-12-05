@@ -1212,7 +1212,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
 //                            delegate.needChangePanelVisibility(false);
                             return;
                         }
-                    } else if (a == 0 && botInfo != null && ch == '/') {
+                    } else if (a == 0 && (botInfo != null || com.ibek.ghost.Templates.hasAny()) && ch == '/') {
                         foundType = 2;
                         resultStartPosition = a;
                         resultLength = result.length() + 1;
@@ -1556,7 +1556,14 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             ArrayList<TLRPC.User> newResultUsers = new ArrayList<>();
             ArrayList<Boolean> newResultEphemeral = new ArrayList<>();
             final String command = result.toString().toLowerCase();
-            for (int b = 0; b < botInfo.size(); b++) {
+            // ghost: свои шаблоны ответов идут первыми
+            for (com.ibek.ghost.Templates.Item tpl : com.ibek.ghost.Templates.search(command)) {
+                newResult.add("/" + tpl.name);
+                newResultHelp.add(tpl.text.length() > 80 ? tpl.text.substring(0, 80) + "…" : tpl.text);
+                newResultUsers.add(null);
+                newResultEphemeral.add(false);
+            }
+            for (int b = 0; botInfo != null && b < botInfo.size(); b++) {
                 TL_bots.BotInfo info = botInfo.valueAt(b);
                 for (int a = 0; a < info.commands.size(); a++) {
                     TLRPC.BotCommand botCommand = info.commands.get(a);

@@ -642,6 +642,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                     continue;
                                 }
                             }
+                            if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, MessageObject.getDialogId(message))) {
+                                continue; // ghost: скрытые чаты не ищутся
+                            }
                             searchResultMessages.add(msg);
                             long dialog_id = MessageObject.getDialogId(message);
                             ConcurrentHashMap<Long, Integer> read_max = message.out ? MessagesController.getInstance(currentAccount).dialogs_read_outbox_max : MessagesController.getInstance(currentAccount).dialogs_read_inbox_max;
@@ -927,6 +930,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private void setRecentSearch(ArrayList<RecentSearchObject> arrayList, LongSparseArray<RecentSearchObject> hashMap) {
+        for (int i = arrayList.size() - 1; i >= 0; i--) {
+            if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, arrayList.get(i).did)) {
+                if (hashMap != null) {
+                    hashMap.remove(arrayList.get(i).did);
+                }
+                arrayList.remove(i);
+            }
+        }
         recentSearchObjects = arrayList;
         recentSearchObjectsById = hashMap;
         for (int a = 0; a < recentSearchObjects.size(); a++) {
@@ -982,6 +993,24 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 return;
             }
             lastLocalSearchId = searchId;
+            // ghost: убрать скрытые чаты из локального поиска
+            for (int i = result == null ? -1 : result.size() - 1; i >= 0; i--) {
+                Object o = result.get(i);
+                long did = 0;
+                if (o instanceof TLRPC.User) {
+                    did = ((TLRPC.User) o).id;
+                } else if (o instanceof TLRPC.Chat) {
+                    did = -((TLRPC.Chat) o).id;
+                } else if (o instanceof TLRPC.EncryptedChat) {
+                    did = DialogObject.makeEncryptedDialogId(((TLRPC.EncryptedChat) o).id);
+                }
+                if (did != 0 && com.ibek.ghost.HiddenChats.isHidden(currentAccount, did)) {
+                    result.remove(i);
+                    if (names != null && i < names.size()) {
+                        names.remove(i);
+                    }
+                }
+            }
             if (lastGlobalSearchId != searchId) {
                 searchAdapterHelper.clear();
             }

@@ -22253,6 +22253,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0, N = allDialogs.size(); a < N; a++) {
                     final TLRPC.Dialog d = allDialogs.get(a);
                     final boolean isCommunity = d instanceof TLRPC.TL_dialogCommunity;
+                    if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, d.id)) {
+                        continue;
+                    }
                     if (d instanceof TLRPC.TL_dialog || isCommunity) {
                         long dialogId = d.id;
                         if (isCommunity) {
@@ -22291,6 +22294,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         for (int a = 0, N = allDialogs.size(); a < N; a++) {
             TLRPC.Dialog d = allDialogs.get(a);
+            if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, d.id)) {
+                continue; // ghost: скрытый чат — ни в одном списке
+            }
             if (d instanceof TLRPC.TL_dialog) {
                 ArrayList<MessageObject> messageObjects = dialogMessage.get(d.id);
                 if (messageObjects != null) {

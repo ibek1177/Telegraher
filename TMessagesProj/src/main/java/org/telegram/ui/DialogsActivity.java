@@ -711,6 +711,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int add_to_folder = 109;
     private final static int remove_from_folder = 110;
     private final static int community_ungroup = 111;
+    private final static int ghost_hide_chat = 960;
 
     private final static int ARCHIVE_ITEM_STATE_PINNED = 0;
     private final static int ARCHIVE_ITEM_STATE_SHOWED = 1;
@@ -3913,6 +3914,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     fragmentSearchFieldWatcher.toggleSearch(true);
                 } else if (id == 11) {
                     openAccountSelector(switchItem);
+                } else if (id == ghost_hide_chat) {
+                    // ghost: спрятать выбранные чаты в скрытую папку
+                    for (Long did : new ArrayList<>(selectedDialogs)) {
+                        com.ibek.ghost.HiddenChats.hide(currentAccount, did);
+                    }
+                    hideActionMode(true);
+                    BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.passcode_lock_close, LocaleController.getString(R.string.GhostHiddenHidden)).show();
                 } else if (id == add_to_folder) {
                     FiltersListBottomSheet sheet = new FiltersListBottomSheet(DialogsActivity.this, selectedDialogs);
                     sheet.setDelegate((filter, checked) -> {
@@ -6813,6 +6821,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        otherItem.addSubItem(ghost_hide_chat, R.drawable.msg_secret, LocaleController.getString(R.string.GhostHiddenHide));
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
