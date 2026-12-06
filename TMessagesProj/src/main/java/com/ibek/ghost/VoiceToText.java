@@ -1,6 +1,7 @@
 package com.ibek.ghost;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
@@ -144,8 +145,22 @@ public class VoiceToText {
             Toast.makeText(context, LocaleController.getString(R.string.GhostSttDownloadingAudio), Toast.LENGTH_LONG).show();
             return;
         }
+        if (useGoogle() && googleAvailable(context)) {
+            runGoogle(fragment, mo, audio, () -> runVosk(fragment, mo, audio));
+            return;
+        }
+        runVosk(fragment, mo, audio);
+    }
+
+    private static void runVosk(BaseFragment fragment, MessageObject mo, File audio) {
+        Context context = fragment.getParentActivity();
+        if (context == null) {
+            busy = false;
+            return;
+        }
         String lang = lang();
         if (!modelReady(lang)) {
+            busy = false;
             AlertDialog.Builder b = new AlertDialog.Builder(context);
             b.setTitle(LocaleController.getString(R.string.GhostSttTitle));
             b.setMessage(LocaleController.formatString(R.string.GhostSttModelAsk, langTitle(lang)));
@@ -155,6 +170,241 @@ public class VoiceToText {
             return;
         }
         run(fragment, mo, audio, lang);
+    }
+
+    // ---------------- Google (через системное распознавание Android 13+) ----------------
+
+    private static final String KEY_ENGINE = "stt_engine_google";
+
+    public static boolean useGoogle() {
+        return prefs().getBoolean(KEY_ENGINE, true);
+    }
+
+    public static void setUseGoogle(boolean v) {
+        prefs().edit().putBoolean(KEY_ENGINE, v).apply();
+    }
+
+    private static android.content.ComponentName googleComponent(Context context) {
+        android.content.ComponentName cn = new android.content.ComponentName("com.google.android.googlequicksearchbox",
+                "com.google.android.voicesearch.serviceapi.GoogleRecognitionService");
+        try {
+            context.getPackageManager().getServiceInfo(cn, 0);
+            return cn;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    public static boolean googleAvailable(Context context) {
+        if (Build.VERSION.SDK_INT < 33) {
+            return false;
+        }
+        try {
+            return googleComponent(context) != null || android.speech.SpeechRecognizer.isRecognitionAvailable(context);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** Распознать файл через сервис Google; при любой ошибке вызвать fallback (Vosk) */
+    private static void runGoogle(BaseFragment fragment, MessageObject mo, File audio, Runnable fallback) {
+        Context context = fragment.getParentActivity();
+        busy = true;
+        try {
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.voice_to_text, LocaleController.getString(R.string.GhostSttWorking)).show();
+        } catch (Throwable ignore) {
+        }
+        new Thread(() -> {
+            byte[] pcm = null;
+            try {
+                pcm = decodeToPcm16kMono(audio);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+            final byte[] data = pcm;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (data == null || data.length == 0) {
+                    busy = false;
+                    Toast.makeText(context, LocaleController.getString(R.string.GhostSttFailed), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                startGoogleRecognizer(context, mo, data, fallback);
+            });
+        }, "ghost-stt-decode").start();
+    }
+
+    private static void startGoogleRecognizer(Context context, MessageObject mo, byte[] pcm, Runnable fallback) {
+        if (Build.VERSION.SDK_INT < 33) {
+            busy = false;
+            fallback.run();
+            return;
+        }
+        final android.speech.SpeechRecognizer recognizer;
+        android.os.ParcelFileDescriptor[] pipe;
+        try {
+            android.content.ComponentName cn = googleComponent(context);
+            recognizer = cn != null ? android.speech.SpeechRecognizer.createSpeechRecognizer(context, cn) : android.speech.SpeechRecognizer.createSpeechRecognizer(context);
+            pipe = android.os.ParcelFileDescriptor.createPipe();
+        } catch (Throwable t) {
+            FileLog.e(t);
+            busy = false;
+            fallback.run();
+            return;
+        }
+        final StringBuilder sb = new StringBuilder();
+        final boolean[] finished = {false};
+        final android.os.ParcelFileDescriptor[] pipeRef = pipe;
+        Runnable closePipe = () -> {
+            for (android.os.ParcelFileDescriptor fd : pipeRef) {
+                try {
+                    fd.close();
+                } catch (Throwable ignore) {
+                }
+            }
+        };
+        Runnable finish = () -> {
+            if (finished[0]) {
+                return;
+            }
+            finished[0] = true;
+            busy = false;
+            try {
+                recognizer.destroy();
+            } catch (Throwable ignore) {
+            }
+            closePipe.run();
+            String text = sb.toString().trim();
+            applyResult(mo, text.isEmpty() ? LocaleController.getString(R.string.GhostSttEmpty) : capitalize(text));
+        };
+        recognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+            private void collect(android.os.Bundle results) {
+                if (results == null) {
+                    return;
+                }
+                java.util.ArrayList<String> list = results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                if (list != null && !list.isEmpty() && list.get(0) != null && !list.get(0).trim().isEmpty()) {
+                    if (sb.length() > 0) {
+                        sb.append(' ');
+                    }
+                    sb.append(list.get(0).trim());
+                }
+            }
+
+            @Override
+            public void onSegmentResults(android.os.Bundle segmentResults) {
+                collect(segmentResults);
+            }
+
+            @Override
+            public void onEndOfSegmentedSession() {
+                finish.run();
+            }
+
+            @Override
+            public void onResults(android.os.Bundle results) {
+                collect(results);
+                finish.run();
+            }
+
+            @Override
+            public void onError(int error) {
+                if (finished[0]) {
+                    return;
+                }
+                if (sb.length() > 0 || error == android.speech.SpeechRecognizer.ERROR_NO_MATCH || error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    finish.run(); // что успели — показываем
+                    return;
+                }
+                finished[0] = true;
+                busy = false;
+                try {
+                    recognizer.destroy();
+                } catch (Throwable ignore) {
+                }
+                closePipe.run();
+                FileLog.d("ghost stt google error " + error + ", fallback to vosk");
+                Toast.makeText(context, LocaleController.getString(R.string.GhostSttGoogleFailed), Toast.LENGTH_SHORT).show();
+                fallback.run();
+            }
+
+            @Override public void onReadyForSpeech(android.os.Bundle params) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float rmsdB) { }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onPartialResults(android.os.Bundle partialResults) { }
+            @Override public void onEvent(int eventType, android.os.Bundle params) { }
+        });
+
+        String primary = LANG_UZ.equals(lang()) ? "uz-UZ" : "ru-RU";
+        Intent intent = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, primary);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, SAMPLE_RATE);
+        // длинное голосовое — не останавливаться на первой паузе
+        intent.putExtra(android.speech.RecognizerIntent.EXTRA_SEGMENTED_SESSION, android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE);
+        if (Build.VERSION.SDK_INT >= 34) {
+            // речь вперемешку: разрешаем русский и узбекский, переключение внутри записи
+            java.util.ArrayList<String> allowed = new java.util.ArrayList<>();
+            allowed.add("ru-RU");
+            allowed.add("uz-UZ");
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, allowed);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, android.speech.RecognizerIntent.LANGUAGE_SWITCH_BALANCED);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, allowed);
+        }
+
+        try {
+            recognizer.startListening(intent);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            busy = false;
+            try {
+                recognizer.destroy();
+            } catch (Throwable ignore) {
+            }
+            closePipe.run();
+            fallback.run();
+            return;
+        }
+
+        // пишем звук в трубу в фоне
+        final android.os.ParcelFileDescriptor writeSide = pipe[1];
+        new Thread(() -> {
+            try (java.io.OutputStream os = new android.os.ParcelFileDescriptor.AutoCloseOutputStream(writeSide)) {
+                int chunk = 3200; // 100 мс
+                for (int off = 0; off < pcm.length; off += chunk) {
+                    os.write(pcm, off, Math.min(chunk, pcm.length - off));
+                }
+                // немного тишины в конце, чтобы распознавание закрыло последний кусок
+                os.write(new byte[SAMPLE_RATE * 2]);
+            } catch (Throwable t) {
+                FileLog.d("ghost stt pipe closed: " + t);
+            }
+        }, "ghost-stt-pipe").start();
+
+        // страховка: если сервис так и не ответил
+        long timeoutMs = 30_000L + (long) pcm.length / (SAMPLE_RATE * 2) * 1000L * 2;
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!finished[0]) {
+                if (sb.length() > 0) {
+                    finish.run();
+                } else {
+                    finished[0] = true;
+                    busy = false;
+                    try {
+                        recognizer.destroy();
+                    } catch (Throwable ignore) {
+                    }
+                    closePipe.run();
+                    fallback.run();
+                }
+            }
+        }, timeoutMs);
     }
 
     private static File findLocalFile(MessageObject mo) {

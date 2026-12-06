@@ -122,7 +122,7 @@
     <string name="GhostSttLang">Язык расшифровки</string>
     <string name="GhostSttLangRu">Русский</string>
     <string name="GhostSttLangUz">Узбекский</string>
-    <string name="GhostSttInfo">Голосовые и кружки расшифровываются прямо на телефоне, без Premium и без отправки куда-либо. Для каждого языка один раз скачивается модель (около 50 МБ). Зажми голосовое → «Расшифровать голосовое».</string>
+    <string name="GhostSttInfo">Зажми голосовое или кружок → «Расшифровать голосовое». С распознаванием Google нужен интернет, русский и узбекский понимаются вперемешку. Без него (или если Google недоступен) работает офлайн-модель — для неё один раз скачивается около 50 МБ на язык, точность ниже. Язык выше — основной.</string>
     <string name="GhostSttModelAsk">Для расшифровки нужна модель распознавания: %1$s, около 50 МБ. Она скачивается один раз, дальше всё работает без интернета. Скачать?</string>
     <string name="GhostSttModelDownload">Скачать</string>
     <string name="GhostSttModelDownloading">Скачиваю модель…</string>
@@ -180,4 +180,7 @@
     <string name="GhostTranslateFailed">Не удалось перевести. Проверь интернет.</string>
     <string name="GhostTranslateMessage">Перевести (Google)</string>
     <string name="GhostTranslateOther">Другой язык</string>
+    <string name="GhostSttGoogle">Распознавание Google</string>
+    <string name="GhostSttGoogleInfo">Точнее, нужен интернет и Android 13+</string>
+    <string name="GhostSttGoogleFailed">Google не смог расшифровать — пробую офлайн</string>
 </resources>

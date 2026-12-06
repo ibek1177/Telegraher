@@ -145,6 +145,16 @@ public class GhostSettingsActivity extends BaseFragment {
         sttHeader.setText(LocaleController.getString(R.string.GhostSttTitle));
         list.addView(sttHeader);
 
+        TextCheckCell sttGoogleCell = new TextCheckCell(context);
+        sttGoogleCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        sttGoogleCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostSttGoogle), LocaleController.getString(R.string.GhostSttGoogleInfo), VoiceToText.useGoogle(), true, true);
+        sttGoogleCell.setOnClickListener(v -> {
+            boolean value = !VoiceToText.useGoogle();
+            VoiceToText.setUseGoogle(value);
+            sttGoogleCell.setChecked(value);
+        });
+        list.addView(sttGoogleCell);
+
         final org.telegram.ui.Cells.TextCell sttLangCell = new org.telegram.ui.Cells.TextCell(context);
         sttLangCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         sttLangCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttLang), sttLangValue(VoiceToText.lang()), R.drawable.msg_language, true);

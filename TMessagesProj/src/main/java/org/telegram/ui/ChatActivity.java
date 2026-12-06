@@ -30882,8 +30882,7 @@ public class ChatActivity extends BaseFragment implements
                 options.add(OPTION_GHOST_TRANSLATE);
                 icons.add(R.drawable.msg_translate);
             }
-            if (com.ibek.ghost.VoiceToText.canTranscribe(selectedObject) && !options.contains(OPTION_GHOST_TRANSCRIBE)
-                    && !(selectedObject.messageOwner.voiceTranscriptionOpen && selectedObject.messageOwner.voiceTranscription != null)) {
+            if (com.ibek.ghost.VoiceToText.canTranscribe(selectedObject) && !options.contains(OPTION_GHOST_TRANSCRIBE)) {
                 items.add(LocaleController.getString(R.string.GhostSttMenu));
                 options.add(OPTION_GHOST_TRANSCRIBE);
                 icons.add(R.drawable.msg_text_outlined);
