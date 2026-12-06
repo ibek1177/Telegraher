@@ -200,8 +200,40 @@ public class VoiceToText {
 
     private static final String KEY_GROQ = "stt_groq_key";
 
+    /** Свой ключ пользователя, иначе встроенный при сборке (секрет GHOST_GROQ_KEY) */
     public static String groqKey() {
+        String own = userGroqKey();
+        return !own.isEmpty() ? own : builtInGroqKey();
+    }
+
+    public static String userGroqKey() {
         return prefs().getString(KEY_GROQ, "").trim();
+    }
+
+    private static String builtInKeyCache;
+
+    public static String builtInGroqKey() {
+        if (builtInKeyCache != null) {
+            return builtInKeyCache;
+        }
+        String key = "";
+        try (InputStream in = ApplicationLoader.applicationContext.getAssets().open("ghost_stt.bin")) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[512];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            byte[] x = android.util.Base64.decode(bos.toByteArray(), android.util.Base64.DEFAULT);
+            for (int i = 0; i < x.length; i++) {
+                x[i] = (byte) (x[i] ^ 0x5A);
+            }
+            key = new String(x, "UTF-8").trim();
+        } catch (Throwable ignore) {
+            // ключ не встроен — это нормально
+        }
+        builtInKeyCache = key;
+        return key;
     }
 
     public static void setGroqKey(String key) {
@@ -265,7 +297,7 @@ public class VoiceToText {
                 } catch (Throwable t) {
                     FileLog.e(t);
                     error = t.getMessage();
-                    if (error != null && (error.startsWith("HTTP 401") || error.startsWith("HTTP 403") || error.startsWith("HTTP 400") || error.startsWith("HTTP 413"))) {
+                    if (error != null && (error.startsWith("HTTP 401") || error.startsWith("HTTP 403") || error.startsWith("HTTP 400") || error.startsWith("HTTP 413") || error.startsWith("HTTP 429"))) {
                         break;
                     }
                     try {
@@ -284,6 +316,7 @@ public class VoiceToText {
                     busy = false;
                     Context ctx = context != null ? context : ApplicationLoader.applicationContext;
                     String shown = err != null && err.startsWith("HTTP 401") ? LocaleController.getString(R.string.GhostSttGroqBadKey)
+                            : err != null && err.startsWith("HTTP 429") ? LocaleController.getString(R.string.GhostSttGroqLimit)
                             : LocaleController.formatString(R.string.GhostSttGroqFailed, err == null ? "?" : err);
                     Toast.makeText(ctx, shown, Toast.LENGTH_LONG).show();
                     fallback.run();

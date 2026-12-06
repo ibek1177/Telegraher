@@ -193,8 +193,10 @@
     <string name="GhostSttGroqKeySet">задан</string>
     <string name="GhostSttGroqKeyNone">не задан</string>
     <string name="GhostSttGroqKeyHint">gsk_…</string>
-    <string name="GhostSttGroqHowTo">Самая точная расшифровка, понимает русский и узбекский вперемешку. Бесплатно: зайди на console.groq.com → войди через Google → API Keys → Create API Key, скопируй ключ (начинается с gsk_) и вставь сюда. Голосовое отправляется на сервер Groq.</string>
+    <string name="GhostSttGroqHowTo">Расшифровка через Whisper уже работает со встроенным ключом. Свой ключ нужен, только если общий лимит на день закончился: console.groq.com → войти через Google → API Keys → Create API Key → вставь ключ (gsk_…) сюда. Голосовое отправляется на сервер Groq.</string>
     <string name="GhostSttGroqFailed">Whisper не сработал (%1$s) — пробую другой способ</string>
     <string name="GhostSttGroqBadKey">Ключ Groq неверный или отозван. Проверь его в настройках призрака. Пока пробую другой способ.</string>
     <string name="GhostSttGroqWithout">Без ключа</string>
+    <string name="GhostSttGroqKeyBuiltIn">встроенный</string>
+    <string name="GhostSttGroqLimit">Общий лимит расшифровок на сегодня закончился — пробую другой способ. Можно вставить свой ключ Groq в настройках призрака.</string>
 </resources>
