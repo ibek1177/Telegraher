@@ -1559,7 +1559,8 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             // ghost: свои шаблоны ответов идут первыми
             for (com.ibek.ghost.Templates.Item tpl : com.ibek.ghost.Templates.search(command)) {
                 newResult.add("/" + tpl.name);
-                newResultHelp.add(tpl.text.length() > 80 ? tpl.text.substring(0, 80) + "…" : tpl.text);
+                String preview = tpl.preview();
+                newResultHelp.add(preview.length() > 80 ? preview.substring(0, 80) + "…" : preview);
                 newResultUsers.add(null);
                 newResultEphemeral.add(false);
             }

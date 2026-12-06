@@ -1243,6 +1243,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GHOST_COPY_PHOTO = 903;
     public final static int OPTION_GHOST_TRANSCRIBE = 904;
     public final static int OPTION_GHOST_TRANSLATE = 905;
+    public final static int OPTION_GHOST_SAVE_GEO_TEMPLATE = 906;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -7338,10 +7339,8 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             } else if (object instanceof String && mentionContainer.getAdapter().isBotCommands() && com.ibek.ghost.Templates.findByCommand((String) object) != null) {
-                // ghost: шаблон ответа — подставить текст в поле ввода
-                chatActivityEnterView.setFieldText(com.ibek.ghost.Templates.findByCommand((String) object).text);
-                chatActivityEnterView.getEditField().setSelection(chatActivityEnterView.getEditField().length());
-                mentionContainer.updateVisibility(false);
+                // ghost: шаблон ответа — текст в поле ввода, локация отправляется сразу
+                graherApplyTemplate(com.ibek.ghost.Templates.findByCommand((String) object));
             } else if (object instanceof String) {
                 if (mentionContainer.getAdapter().isBotCommands()) {
                     if (chatMode == MODE_SCHEDULED) {
@@ -7464,8 +7463,7 @@ public class ChatActivity extends BaseFragment implements
                     return false;
                 }
             } else if (object instanceof String && mentionContainer.getAdapter().isBotCommands() && com.ibek.ghost.Templates.findByCommand((String) object) != null) {
-                chatActivityEnterView.setFieldText(com.ibek.ghost.Templates.findByCommand((String) object).text);
-                mentionContainer.updateVisibility(false);
+                graherApplyTemplate(com.ibek.ghost.Templates.findByCommand((String) object));
                 return true;
             } else if (object instanceof String) {
                 if (mentionContainer.getAdapter().isBotCommands()) {
@@ -12763,6 +12761,94 @@ public class ChatActivity extends BaseFragment implements
             getMessagesController().sendBotStart(currentUser, botUser = value);
             updateBottomOverlay();
         }
+    }
+
+    // ghost: применить шаблон ответа
+    private void graherApplyTemplate(com.ibek.ghost.Templates.Item tpl) {
+        if (tpl == null || chatActivityEnterView == null) {
+            return;
+        }
+        if (tpl.geo) {
+            TLRPC.MessageMedia media;
+            TLRPC.TL_geoPoint point = new TLRPC.TL_geoPoint();
+            point.lat = tpl.lat;
+            point._long = tpl.lon;
+            if (!TextUtils.isEmpty(tpl.title)) {
+                TLRPC.TL_messageMediaVenue venue = new TLRPC.TL_messageMediaVenue();
+                venue.geo = point;
+                venue.title = tpl.title;
+                venue.address = tpl.address == null ? "" : tpl.address;
+                venue.provider = "";
+                venue.venue_id = "";
+                venue.venue_type = "";
+                media = venue;
+            } else {
+                TLRPC.TL_messageMediaGeo geo = new TLRPC.TL_messageMediaGeo();
+                geo.geo = point;
+                media = geo;
+            }
+            chatActivityEnterView.setFieldText("");
+            if (mentionContainer != null) {
+                mentionContainer.updateVisibility(false);
+            }
+            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(media, dialog_id, replyingMessageObject, getThreadMessage(), null, null, true, 0, 0);
+            params.quick_reply_shortcut = quickReplyShortcut;
+            params.quick_reply_shortcut_id = getQuickReplyId();
+            getSendMessagesHelper().sendMessage(params);
+            afterMessageSend();
+            return;
+        }
+        chatActivityEnterView.setFieldText(tpl.text);
+        chatActivityEnterView.getEditField().setSelection(chatActivityEnterView.getEditField().length());
+        if (mentionContainer != null) {
+            mentionContainer.updateVisibility(false);
+        }
+    }
+
+    // ghost: сохранить локацию из сообщения в шаблоны
+    private void graherSaveLocationTemplate(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null || getParentActivity() == null) {
+            return;
+        }
+        TLRPC.MessageMedia media = MessageObject.getMedia(messageObject.messageOwner);
+        if (media == null || media.geo == null || media.geo instanceof TLRPC.TL_geoPointEmpty) {
+            return;
+        }
+        final double lat = media.geo.lat, lon = media.geo._long;
+        final String title = media.title, address = media.address;
+        Context context = getParentActivity();
+        org.telegram.ui.Components.EditTextBoldCursor et = new org.telegram.ui.Components.EditTextBoldCursor(context);
+        et.setHint(LocaleController.getString(R.string.GhostTemplateNameHint));
+        et.setSingleLine(true);
+        et.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        et.setHintTextColor(getThemedColor(Theme.key_dialogTextHint));
+        et.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
+        et.setCursorSize(AndroidUtilities.dp(20));
+        et.setCursorWidth(1.5f);
+        if (!TextUtils.isEmpty(title)) {
+            et.setText(com.ibek.ghost.Templates.normalizeName(title.toLowerCase()));
+        }
+        FrameLayout box = new FrameLayout(context);
+        box.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), 0);
+        box.addView(et, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        AlertDialog.Builder b = new AlertDialog.Builder(context, themeDelegate);
+        b.setTitle(LocaleController.getString(R.string.GhostTemplateSaveGeo));
+        b.setMessage(LocaleController.getString(R.string.GhostTemplateSaveGeoInfo));
+        b.setView(box);
+        b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+            String name = com.ibek.ghost.Templates.normalizeName(et.getText() == null ? "" : et.getText().toString());
+            if (name.isEmpty()) {
+                return;
+            }
+            com.ibek.ghost.Templates.putGeo(name, lat, lon, title, address);
+            BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.done, LocaleController.formatString(R.string.GhostTemplateSavedGeo, name)).show();
+        });
+        b.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(b.create());
+        AndroidUtilities.runOnUIThread(() -> {
+            et.requestFocus();
+            AndroidUtilities.showKeyboard(et);
+        }, 200);
     }
 
     private void afterMessageSend() {
@@ -30876,6 +30962,14 @@ public class ChatActivity extends BaseFragment implements
                 options.add(OPTION_GHOST_DOWNLOAD);
                 icons.add(R.drawable.msg_download);
             }
+            if (selectedObject != null && selectedObject.messageOwner != null && !options.contains(OPTION_GHOST_SAVE_GEO_TEMPLATE)) {
+                TLRPC.MessageMedia gm = MessageObject.getMedia(selectedObject.messageOwner);
+                if (gm != null && gm.geo != null && !(gm.geo instanceof TLRPC.TL_geoPointEmpty)) {
+                    items.add(LocaleController.getString(R.string.GhostTemplateSaveGeo));
+                    options.add(OPTION_GHOST_SAVE_GEO_TEMPLATE);
+                    icons.add(R.drawable.msg_location);
+                }
+            }
             if (selectedObject != null && selectedObject.messageOwner != null && !TextUtils.isEmpty(selectedObject.messageOwner.message)
                     && !options.contains(OPTION_GHOST_TRANSLATE)) {
                 items.add(LocaleController.getString(R.string.GhostTranslateMessage));
@@ -33269,6 +33363,10 @@ public class ChatActivity extends BaseFragment implements
         switch (option) {
             case OPTION_GHOST_EDIT_HISTORY: {
                 com.ibek.ghost.EditHistoryDialog.show(this, selectedObject);
+                break;
+            }
+            case OPTION_GHOST_SAVE_GEO_TEMPLATE: {
+                graherSaveLocationTemplate(selectedObject);
                 break;
             }
             case OPTION_GHOST_TRANSLATE: {

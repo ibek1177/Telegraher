@@ -372,7 +372,7 @@ public class GhostSettingsActivity extends BaseFragment {
             Templates.Item it = items.get(i);
             org.telegram.ui.Cells.TextCell c = new org.telegram.ui.Cells.TextCell(context);
             c.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            String preview = it.text.replace('\n', ' ');
+            String preview = it.preview().replace('\n', ' ');
             if (preview.length() > 40) {
                 preview = preview.substring(0, 40) + "…";
             }
@@ -400,6 +400,7 @@ public class GhostSettingsActivity extends BaseFragment {
         box.setPadding(pad, org.telegram.messenger.AndroidUtilities.dp(6), pad, 0);
 
         final org.telegram.ui.Components.EditTextBoldCursor nameEt = makeCardField(context, existing != null ? existing.name : "", R.string.GhostTemplateNameHint, false);
+        final boolean isGeo = existing != null && existing.geo;
         final org.telegram.ui.Components.EditTextBoldCursor textEt = makeCardField(context, existing != null ? existing.text : "", R.string.GhostTemplateTextHint, false);
         textEt.setSingleLine(false);
         textEt.setMaxLines(8);
@@ -408,13 +409,22 @@ public class GhostSettingsActivity extends BaseFragment {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = org.telegram.messenger.AndroidUtilities.dp(8);
         box.addView(nameEt, lp);
-        box.addView(textEt, lp);
+        if (!isGeo) {
+            box.addView(textEt, lp);
+        }
 
         org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(context);
         b.setTitle(LocaleController.getString(existing == null ? R.string.GhostTemplateAdd : R.string.GhostTemplateEdit));
         b.setView(box);
         b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
             String name = Templates.normalizeName(fieldText(nameEt));
+            if (isGeo) {
+                if (!name.isEmpty()) {
+                    Templates.rename(index, name);
+                    refreshTemplates(context);
+                }
+                return;
+            }
             String text = fieldText(textEt);
             if (name.isEmpty() || text.trim().isEmpty()) {
                 return;

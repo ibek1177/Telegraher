@@ -88,7 +88,7 @@
     <string name="AppIconIbekFrost">Призрак · Мороз</string>
     <string name="AppIconIbekMono">Монограмма iB</string>
     <string name="GhostTemplates">Шаблоны ответов</string>
-    <string name="GhostTemplatesInfo">В любом чате напиши «/» и начало названия — появится подсказка. Нажми на неё, и текст шаблона встанет в поле ввода.</string>
+    <string name="GhostTemplatesInfo">В любом чате напиши «/» и начало названия — появится подсказка. Нажми на неё: текст встанет в поле ввода, а локация (📍) отправится сразу. Локацию в шаблоны добавляют так: зажми сообщение с локацией → «Сохранить в шаблоны».</string>
     <string name="GhostTemplateAdd">Добавить шаблон</string>
     <string name="GhostTemplateEdit">Шаблон</string>
     <string name="GhostTemplateNameHint">Название, например реквизиты</string>
@@ -183,4 +183,7 @@
     <string name="GhostSttGoogle">Распознавание Google</string>
     <string name="GhostSttGoogleInfo">Точнее, нужен интернет и Android 13+</string>
     <string name="GhostSttGoogleFailed">Google не смог расшифровать — пробую офлайн</string>
+    <string name="GhostTemplateSaveGeo">Сохранить в шаблоны</string>
+    <string name="GhostTemplateSaveGeoInfo">Придумай короткое название. Потом в любом чате пиши «/» + название — локация отправится сразу.</string>
+    <string name="GhostTemplateSavedGeo">Локация сохранена: /%1$s</string>
 </resources>

@@ -20,10 +20,24 @@ public class Templates {
     public static class Item {
         public String name;
         public String text;
+        // локация (если geo = true): координаты + название места/адрес
+        public boolean geo;
+        public double lat, lon;
+        public String title, address;
 
         public Item(String name, String text) {
             this.name = name;
             this.text = text;
+        }
+
+        /** Короткое описание для подсказки и настроек */
+        public String preview() {
+            if (geo) {
+                String place = title != null && !title.isEmpty() ? title : address != null && !address.isEmpty() ? address
+                        : String.format(Locale.US, "%.5f, %.5f", lat, lon);
+                return "📍 " + place;
+            }
+            return text;
         }
     }
 
@@ -41,7 +55,15 @@ public class Templates {
                 JSONArray arr = new JSONArray(prefs().getString(KEY, "[]"));
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
-                    cache.add(new Item(o.optString("n"), o.optString("t")));
+                    Item it = new Item(o.optString("n"), o.optString("t"));
+                    if (o.optBoolean("g", false)) {
+                        it.geo = true;
+                        it.lat = o.optDouble("la", 0);
+                        it.lon = o.optDouble("lo", 0);
+                        it.title = o.optString("ti", "");
+                        it.address = o.optString("ad", "");
+                    }
+                    cache.add(it);
                 }
             } catch (Exception e) {
                 FileLog.e(e);
@@ -62,6 +84,13 @@ public class Templates {
                 JSONObject o = new JSONObject();
                 o.put("n", it.name);
                 o.put("t", it.text);
+                if (it.geo) {
+                    o.put("g", true);
+                    o.put("la", it.lat);
+                    o.put("lo", it.lon);
+                    o.put("ti", it.title == null ? "" : it.title);
+                    o.put("ad", it.address == null ? "" : it.address);
+                }
                 arr.put(o);
             }
             prefs().edit().putString(KEY, arr.toString()).apply();
@@ -92,6 +121,28 @@ public class Templates {
             items.add(item);
         }
         save(items);
+    }
+
+    /** Сохранить локацию как шаблон */
+    public static void putGeo(String name, double lat, double lon, String title, String address) {
+        ArrayList<Item> items = list();
+        Item item = new Item(normalizeName(name), "");
+        item.geo = true;
+        item.lat = lat;
+        item.lon = lon;
+        item.title = title;
+        item.address = address;
+        items.add(item);
+        save(items);
+    }
+
+    /** Переименовать (содержимое не трогаем) */
+    public static void rename(int index, String name) {
+        ArrayList<Item> items = list();
+        if (index >= 0 && index < items.size()) {
+            items.get(index).name = normalizeName(name);
+            save(items);
+        }
     }
 
     public static void remove(int index) {
