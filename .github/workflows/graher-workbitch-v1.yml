@@ -115,18 +115,6 @@ jobs:
                       printf '%s\n' "$GHOST_CHANGES"
                     } > TMessagesProj/src/main/assets/ghost_build.txt
                     cat TMessagesProj/src/main/assets/ghost_build.txt
-            -   name: Write speech key
-                env:
-                    GHOST_GROQ_KEY: ${{secrets.GHOST_GROQ_KEY}}
-                run: |
-                    mkdir -p TMessagesProj/src/main/assets
-                    # ключ Groq из секретов репозитория; в git не попадает (см. .gitignore), в логе не печатается
-                    if [ -n "$GHOST_GROQ_KEY" ]; then
-                      python3 -c "import os,base64;k=os.environ['GHOST_GROQ_KEY'].strip().encode();x=bytes(b^0x5A for b in k);open('TMessagesProj/src/main/assets/ghost_stt.bin','wb').write(base64.b64encode(x))"
-                      echo "speech key: set"
-                    else
-                      echo "speech key: not set"
-                    fi
             -   name: Build APK
                 run: gradle :TMessagesProj_AppStandalone:assembleStandalone
             -   name: ccache stats

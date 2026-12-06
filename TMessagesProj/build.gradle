@@ -29,9 +29,6 @@ dependencies {
     implementation "androidx.sharetarget:sharetarget:1.2.0"
     implementation 'androidx.interpolator:interpolator:1.0.0'
     implementation 'androidx.biometric:biometric:1.1.0'
-    // ghost: офлайн-расшифровка голосовых (Vosk)
-    implementation 'net.java.dev.jna:jna:5.13.0@aar'
-    implementation 'com.alphacephei:vosk-android:0.3.47@aar'
     implementation "org.apache.commons:commons-lang3:3.20.0"
 
     implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'

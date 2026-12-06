@@ -231,12 +231,6 @@ public class TranscribeButton {
             if (!premium && toOpen) {
                 if (canTranscribeTrial(parent.getMessageObject()) || parent.getMessageObject() != null && parent.getMessageObject().messageOwner != null && !TextUtils.isEmpty(parent.getMessageObject().messageOwner.voiceTranscription)) {
                     transcribePressed(parent.getMessageObject(), toOpen, parent.getDelegate());
-                } else if (com.ibek.ghost.VoiceToText.canTranscribe(parent.getMessageObject())) {
-                    // ghost: без Premium — своя расшифровка (Google / офлайн)
-                    org.telegram.ui.ActionBar.BaseFragment fragment = org.telegram.ui.LaunchActivity.getSafeLastFragment();
-                    if (fragment != null) {
-                        com.ibek.ghost.VoiceToText.transcribe(fragment, parent.getMessageObject());
-                    }
                 } else {
                     if (parent.getDelegate() != null) {
                         if (MessagesController.getInstance(parent.currentAccount).transcribeAudioTrialWeeklyNumber > 0) {

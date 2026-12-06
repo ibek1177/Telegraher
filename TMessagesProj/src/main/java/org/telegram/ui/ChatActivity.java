@@ -1241,7 +1241,6 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GHOST_DOWNLOAD = 901;
     public final static int OPTION_GHOST_REMIND = 902;
     public final static int OPTION_GHOST_COPY_PHOTO = 903;
-    public final static int OPTION_GHOST_TRANSCRIBE = 904;
     public final static int OPTION_GHOST_TRANSLATE = 905;
     public final static int OPTION_GHOST_SAVE_GEO_TEMPLATE = 906;
 
@@ -30976,11 +30975,6 @@ public class ChatActivity extends BaseFragment implements
                 options.add(OPTION_GHOST_TRANSLATE);
                 icons.add(R.drawable.msg_translate);
             }
-            if (com.ibek.ghost.VoiceToText.canTranscribe(selectedObject) && !options.contains(OPTION_GHOST_TRANSCRIBE)) {
-                items.add(LocaleController.getString(R.string.GhostSttMenu));
-                options.add(OPTION_GHOST_TRANSCRIBE);
-                icons.add(R.drawable.msg_text_outlined);
-            }
             if (selectedObject != null && !selectedObject.scheduled && !options.contains(OPTION_GHOST_REMIND)) {
                 items.add(LocaleController.getString(R.string.GhostRemindMenu));
                 options.add(OPTION_GHOST_REMIND);
@@ -33373,10 +33367,6 @@ public class ChatActivity extends BaseFragment implements
                 if (selectedObject != null && selectedObject.messageOwner != null) {
                     com.ibek.ghost.GoogleTranslate.showForMessage(this, selectedObject.messageOwner.message);
                 }
-                break;
-            }
-            case OPTION_GHOST_TRANSCRIBE: {
-                com.ibek.ghost.VoiceToText.transcribe(this, selectedObject);
                 break;
             }
             case OPTION_GHOST_COPY_PHOTO: {
