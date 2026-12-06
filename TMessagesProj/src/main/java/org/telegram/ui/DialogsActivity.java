@@ -12845,20 +12845,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (StoryRecorder.isVisible() || (getLastStoryViewer() != null && getLastStoryViewer().isFullyVisible())) {
             animated = false;
         }
-        boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
+        // ghost: «Скрыть лишнее» — без полосы историй
+        final boolean ghostHideStories = com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STORIES);
+        boolean onlySelfStories = !ghostHideStories && !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        if (communityId != 0 || ghostHideStories) {
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
         } else {
             newVisibility = !onlySelfStories && getStoriesController().hasStories();
             onlySelfStories = getStoriesController().hasOnlySelfStories();
-        }
-        if (com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STORIES)) {
-            // ghost: «Скрыть лишнее» — без полосы историй
-            newVisibility = false;
-            onlySelfStories = false;
         }
 
         hasOnlySlefStories = onlySelfStories;
