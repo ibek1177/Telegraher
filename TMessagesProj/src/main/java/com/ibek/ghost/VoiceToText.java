@@ -619,6 +619,13 @@ public class VoiceToText {
         if (mo.isRoundVideo()) {
             TranscribeButton.openVideoTranscription(mo);
         }
+        // пересобрать подпись и заставить ячейку перерисоваться сразу
+        try {
+            mo.caption = null;
+            mo.generateCaption();
+        } catch (Throwable ignore) {
+        }
+        mo.forceUpdate = true;
         MessagesStorage.getInstance(mo.currentAccount).updateMessageVoiceTranscription(mo.getDialogId(), mo.getId(), text, mo.messageOwner);
         NotificationCenter.getInstance(mo.currentAccount).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, mo, (Long) tid, text, (Boolean) true, (Boolean) true);
     }

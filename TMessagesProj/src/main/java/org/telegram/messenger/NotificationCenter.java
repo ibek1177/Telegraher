@@ -494,7 +494,9 @@ public class NotificationCenter {
         }
         if (minTime != Long.MAX_VALUE) {
             long time = EXPIRE_NOTIFICATIONS_TIME - (currentTime - minTime);
-            AndroidUtilities.runOnUIThread(() -> checkForExpiredNotifications = this::checkForExpiredNotifications, Math.max(17, time));
+            // graher: раньше здесь только присваивалось поле, а проверка не запускалась —
+            // «зависшая» анимация держала обновления чата (реакции, расшифровку) до выхода из чата
+            AndroidUtilities.runOnUIThread(checkForExpiredNotifications = this::checkForExpiredNotifications, Math.max(17, time));
         }
     }
 
