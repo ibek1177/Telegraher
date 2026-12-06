@@ -5664,6 +5664,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     android.widget.Toast.makeText(getParentActivity(), getString(on ? R.string.GhostCornerOn : R.string.GhostCornerOff), android.widget.Toast.LENGTH_SHORT).show();
                 } catch (Throwable ignore) {}
             });
+            // ghost: долгое нажатие на призрака — «Все аккаунты» (общая лента)
+            ghostCornerButton.setOnLongClickListener(v -> {
+                presentFragment(new com.ibek.ghost.UnifiedInboxActivity());
+                return true;
+            });
             // кладём призрака в шапку; позицию (слева от лупы) считаем в positionGhostButton
             actionBar.addView(ghostCornerButton, LayoutHelper.createFrame(34, 34, Gravity.TOP | Gravity.LEFT));
             updateGhostCornerButton();
@@ -8961,7 +8966,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     public boolean storiesEnabled = true;
     private void updateStoriesPosting() {
-        final boolean storiesEnabled = getMessagesController().storiesEnabled();
+        final boolean storiesEnabled = getMessagesController().storiesEnabled() && !com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STORIES);
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
             if (!this.storiesEnabled && storiesEnabled && storyHint != null) {
@@ -12849,6 +12854,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             newVisibility = !onlySelfStories && getStoriesController().hasStories();
             onlySelfStories = getStoriesController().hasOnlySelfStories();
+        }
+        if (com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STORIES)) {
+            // ghost: «Скрыть лишнее» — без полосы историй
+            newVisibility = false;
+            onlySelfStories = false;
         }
 
         hasOnlySlefStories = onlySelfStories;

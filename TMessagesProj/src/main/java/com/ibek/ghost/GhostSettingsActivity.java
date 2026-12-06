@@ -87,6 +87,32 @@ public class GhostSettingsActivity extends BaseFragment {
         extraInfo.setText(LocaleController.getString(R.string.GhostExtrasInfo));
         list.addView(extraInfo);
 
+        // Большое обновление: новые инструменты
+        HeaderCell toolsHeader = new HeaderCell(context);
+        toolsHeader.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        toolsHeader.setText(LocaleController.getString(R.string.GhostTools));
+        list.addView(toolsHeader);
+
+        TextCheckCell hdCell = new TextCheckCell(context);
+        hdCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        hdCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostMaxPhoto), LocaleController.getString(R.string.GhostMaxPhotoInfo),
+                Extras.maxPhotoQuality(), true, true);
+        hdCell.setOnClickListener(v -> {
+            boolean val = !Extras.maxPhotoQuality();
+            Extras.set(Extras.MAX_PHOTO, val);
+            hdCell.setChecked(val);
+        });
+        list.addView(hdCell);
+
+        addTool(context, list, R.string.GhostAutoReply, R.drawable.msg_bot, true, () -> presentFragment(new AutoReplyActivity()));
+        addTool(context, list, R.string.GhostProfileHistory, R.drawable.msg_contacts_time, true, () -> presentFragment(new ProfileHistoryActivity()));
+        addTool(context, list, R.string.GhostInbox, R.drawable.msg_list, true, () -> presentFragment(new UnifiedInboxActivity()));
+        addTool(context, list, R.string.GhostHideButtons, R.drawable.msg_stories_stealth, false, () -> presentFragment(new HideButtonsActivity()));
+
+        TextInfoPrivacyCell toolsInfo = new TextInfoPrivacyCell(context);
+        toolsInfo.setText(LocaleController.getString(R.string.GhostToolsInfo));
+        list.addView(toolsInfo);
+
         // Название приложения — любой может вписать своё
         HeaderCell titleHeader = new HeaderCell(context);
         titleHeader.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -185,6 +211,14 @@ public class GhostSettingsActivity extends BaseFragment {
         });
         optionCells.add(cell);
         list.addView(cell);
+    }
+
+    private void addTool(Context context, LinearLayout list, int title, int icon, boolean divider, Runnable action) {
+        org.telegram.ui.Cells.TextCell c = new org.telegram.ui.Cells.TextCell(context);
+        c.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        c.setTextAndIcon(LocaleController.getString(title), icon, divider);
+        c.setOnClickListener(v -> action.run());
+        list.addView(c);
     }
 
     private void addExtra(Context context, LinearLayout list, String key, int title, int info, boolean divider) {

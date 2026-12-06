@@ -6847,6 +6847,12 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
         TLRPC.User oldUser = users.get(user.id);
+        if (!fromCache && !user.min) {
+            try {
+                com.ibek.ghost.ProfileHistory.onUser(currentAccount, oldUser, user); // ghost: журнал смен профиля
+            } catch (Throwable ignore) {
+            }
+        }
         if (oldUser == user && !force) {
             return false;
         }
@@ -19854,6 +19860,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_update.TL_updateUserName update = (TL_update.TL_updateUserName) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
                         if (currentUser != null) {
+                            com.ibek.ghost.ProfileHistory.onNameUpdate(currentAccount, currentUser, update.first_name, update.last_name, update.usernames);
                             if (!UserObject.isContact(currentUser)) {
                                 currentUser.first_name = update.first_name;
                                 currentUser.last_name = update.last_name;
@@ -19933,6 +19940,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_update.TL_updateUserPhoto update = (TL_update.TL_updateUserPhoto) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
                         if (currentUser != null) {
+                            com.ibek.ghost.ProfileHistory.onPhotoUpdate(currentAccount, currentUser, update.photo);
                             currentUser.photo = update.photo;
                         }
                         TLRPC.User toDbUser = new TLRPC.TL_user();

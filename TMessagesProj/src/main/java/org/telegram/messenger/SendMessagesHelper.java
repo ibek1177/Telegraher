@@ -10774,6 +10774,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
             for (int a = 0; a < count; a++) {
                 final SendingMediaInfo info = media.get(a);
+                // ghost: фото всегда в максимальном качестве (2560 px, JPEG 99), если включено
+                if (com.ibek.ghost.Extras.maxPhotoQuality() && !info.isVideo && info.searchImage == null) {
+                    info.highQuality = true;
+                }
                 if (info.path != null && info.isLivePhoto && info.discardLivePhoto) {
                     final File wholeFile = new File(info.path);
                     final File imageFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), Integer.MIN_VALUE + "_" + SharedConfig.getLastLocalId() + ".jpeg");

@@ -429,7 +429,7 @@ public class ChatExport {
         throw new Exception("too many retries");
     }
 
-    private static ArrayList<TLRPC.Message> loadDeletedLocal(int account, long dialogId) {
+    static ArrayList<TLRPC.Message> loadDeletedLocal(int account, long dialogId) {
         ArrayList<TLRPC.Message> out = new ArrayList<>();
         MessagesStorage storage = MessagesStorage.getInstance(account);
         CountDownLatch latch = new CountDownLatch(1);

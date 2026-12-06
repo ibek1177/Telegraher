@@ -4056,6 +4056,25 @@ public class ChatActivity extends BaseFragment implements
                     showCardsPicker();
                 } else if (id == 954) {
                     com.ibek.ghost.ChatExport.showOptions(ChatActivity.this, dialog_id);
+                } else if (id == 955) {
+                    Bundle bundle = new Bundle();
+                    bundle.putLong("dialog_id", dialog_id);
+                    bundle.putLong("topic_id", getTopicId());
+                    bundle.putInt("type", CalendarActivity.TYPE_CHAT_ACTIVITY);
+                    int date = messages.isEmpty() ? getConnectionsManager().getCurrentTime() : messages.get(0).messageOwner.date;
+                    CalendarActivity calendarActivity = new CalendarActivity(bundle, SharedMediaLayout.FILTER_PHOTOS_AND_VIDEOS, date);
+                    calendarActivity.setChatActivity(ChatActivity.this);
+                    presentFragment(calendarActivity);
+                } else if (id == 956) {
+                    jumpToDate(1);
+                } else if (id == 957) {
+                    presentFragment(new com.ibek.ghost.DeletedJournalActivity(dialog_id));
+                } else if (id == 958) {
+                    // ghost: этот чат в список автоответчика (исключения или «только выбранные»)
+                    com.ibek.ghost.AutoReply.toggleList(currentAccount, dialog_id);
+                    boolean in = com.ibek.ghost.AutoReply.inList(currentAccount, dialog_id);
+                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check,
+                            LocaleController.getString(in ? R.string.GhostAutoReplyAdded : R.string.GhostAutoReplyRemoved)).show();
                 } else if (id == 953) {
                     openContactNote();
                 } else if (id == 888) {
@@ -4517,6 +4536,13 @@ public class ChatActivity extends BaseFragment implements
         if (headerItem != null && dialog_id != 0 && chatMode == 0) {
             headerItem.addSubItem(950, R.drawable.msg_stories_stealth, LocaleController.getString(R.string.GhostChatMenu));
             headerItem.addSubItem(951, R.drawable.msg_copy, LocaleController.getString(R.string.GhostCardsMenu));
+            // ghost: навигация по истории
+            headerItem.addSubItem(955, R.drawable.msg_calendar2, LocaleController.getString(R.string.GhostJumpCalendar));
+            headerItem.addSubItem(956, R.drawable.msg_go_up, LocaleController.getString(R.string.GhostJumpFirst));
+            headerItem.addSubItem(957, R.drawable.msg_delete, LocaleController.getString(R.string.GhostDeletedJournal));
+            if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot && DialogObject.isUserDialog(dialog_id)) {
+                headerItem.addSubItem(958, R.drawable.msg_bot, LocaleController.getString(R.string.GhostAutoReplyChatMenu));
+            }
             if (!DialogObject.isEncryptedDialog(dialog_id)) {
                 headerItem.addSubItem(954, R.drawable.msg_download, LocaleController.getString(R.string.GhostExportMenu));
             }

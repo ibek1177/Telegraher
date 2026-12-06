@@ -647,6 +647,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoEndRowEmpty;
     private int phoneRow;
     private int noteRow;
+    private int ghostCommonGroupsRow = -1;
     private int locationRow;
     private int userInfoRow;
     private int channelInfoRow;
@@ -4628,6 +4629,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else if (position == noteRow) {
                 editNotes(view, position);
+            } else if (position == ghostCommonGroupsRow) {
+                // ghost: открыть вкладку общих групп
+                if (sharedMediaLayout != null) {
+                    scrollToSharedMedia();
+                    sharedMediaLayout.scrollToPage(SharedMediaLayout.TAB_COMMON_GROUPS);
+                }
             } else {
                 processOnClickOrPress(position, view, x, y);
             }
@@ -10483,6 +10490,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoEndRowEmpty = -1;
         phoneRow = -1;
         noteRow = -1;
+        ghostCommonGroupsRow = -1;
         userInfoRow = -1;
         locationRow = -1;
         channelInfoRow = -1;
@@ -10620,20 +10628,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 devicesRow = rowCount++;
                 languageRow = rowCount++;
                 devicesSectionRow = rowCount++;
-                if (!getMessagesController().premiumFeaturesBlocked()) {
+                if (!getMessagesController().premiumFeaturesBlocked() && !com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_PREMIUM)) {
                     premiumRow = rowCount++;
                 }
-                if (getMessagesController().starsPurchaseAvailable()) {
+                if (getMessagesController().starsPurchaseAvailable() && !com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STAR_BALANCE)) {
                     starsRow = rowCount++;
                 }
                 StarsController.getInstance(currentAccount, true).getBalance();
-                if (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isHuaweiStoreBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive()))) {
+                if (!com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_STAR_BALANCE) && (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isHuaweiStoreBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive())))) {
                     tonRow = rowCount++;
                 }
-                if (!getMessagesController().premiumFeaturesBlocked()) {
+                if (!getMessagesController().premiumFeaturesBlocked() && !com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_PREMIUM)) {
                     businessRow = rowCount++;
                 }
-                if (!getMessagesController().premiumPurchaseBlocked()) {
+                if (!getMessagesController().premiumPurchaseBlocked() && !com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.HIDE_GIFTS)) {
                     premiumGiftingRow = rowCount++;
                 }
                 if (premiumRow >= 0 || starsRow >= 0 || tonRow >= 0 || businessRow >= 0 || premiumGiftingRow >= 0) {
@@ -10695,6 +10703,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (userInfo.note != null) {
                         noteRow = rowCount++;
+                    }
+                    // ghost: общие группы заметной строкой
+                    if (userInfo.common_chats_count > 0 && userId != getUserConfig().getClientUserId()) {
+                        ghostCommonGroupsRow = rowCount++;
                     }
                 }
                 if (actionsView == null && userId != getUserConfig().getClientUserId()) {
@@ -13422,7 +13434,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
                     boolean containsQr = false;
                     boolean containsGift = false;
-                    if (position == birthdayRow) {
+                    if (position == ghostCommonGroupsRow) {
+                        TLRPC.UserFull uf = getMessagesController().getUserFull(userId);
+                        int n = uf != null ? uf.common_chats_count : 0;
+                        detailCell.setTextAndValue(LocaleController.formatPluralString("CommonGroups", n), LocaleController.getString(R.string.GhostCommonGroups), false);
+                    } else if (position == birthdayRow) {
                         TLRPC.UserFull userFull = getMessagesController().getUserFull(userId);
                         if (userFull != null && userFull.birthday != null) {
                             final boolean today = BirthdayController.isToday(userFull);
@@ -14285,7 +14301,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow) {
+            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == ghostCommonGroupsRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
