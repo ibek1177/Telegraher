@@ -46,27 +46,76 @@ class GoogleStt {
     private final Callback callback;
     private final StringBuilder errors = new StringBuilder();
     private final ArrayList<Integer> modes = new ArrayList<>();
+    /** для каждого режима — сервис (null = системный по умолчанию / на устройстве) и метка для кода ошибки */
+    private final ArrayList<ComponentName> modeServices = new ArrayList<>();
+    private final ArrayList<String> modeLabels = new ArrayList<>();
     private int modeIndex = -1;
+    private int currentIndex = -1;
 
     GoogleStt(Context context, byte[] pcm, String primaryLang, Callback callback) {
         this.context = context;
         this.pcm = pcm;
         this.primaryLang = primaryLang;
         this.callback = callback;
-        ComponentName google = googleComponent(context);
-        if (google != null) {
-            modes.add(MODE_GOOGLE_ADVANCED);
-            modes.add(MODE_GOOGLE_BASIC);
+        // все сервисы распознавания на телефоне; сервисы Google — первыми
+        ArrayList<ComponentName> services = new ArrayList<>();
+        try {
+            java.util.List<android.content.pm.ResolveInfo> list = context.getPackageManager()
+                    .queryIntentServices(new Intent(android.speech.RecognitionService.SERVICE_INTERFACE), 0);
+            for (android.content.pm.ResolveInfo ri : list) {
+                if (ri.serviceInfo != null) {
+                    services.add(new ComponentName(ri.serviceInfo.packageName, ri.serviceInfo.name));
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
-        modes.add(MODE_DEFAULT_BASIC);
+        ComponentName google = googleComponent(context);
+        if (google != null && !services.contains(google)) {
+            services.add(0, google);
+        }
+        java.util.Collections.sort(services, (a, b) -> Integer.compare(rank(a), rank(b)));
+        for (ComponentName cn : services) {
+            String label = label(cn);
+            if (cn.getPackageName().startsWith("com.google.")) {
+                add(MODE_GOOGLE_ADVANCED, cn, label + "+");
+            }
+            add(MODE_GOOGLE_BASIC, cn, label);
+        }
+        add(MODE_DEFAULT_BASIC, null, "S");
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-                    modes.add(MODE_ON_DEVICE_BASIC);
+                    add(MODE_ON_DEVICE_BASIC, null, "D");
                 }
             } catch (Throwable ignore) {
             }
         }
+        FileLog.d("ghost stt services: " + services);
+    }
+
+    private void add(int mode, ComponentName cn, String label) {
+        modes.add(mode);
+        modeServices.add(cn);
+        modeLabels.add(label);
+    }
+
+    private static int rank(ComponentName cn) {
+        String p = cn.getPackageName();
+        if (p.equals("com.google.android.googlequicksearchbox")) return 0;
+        if (p.equals("com.google.android.tts")) return 1;
+        if (p.startsWith("com.google.")) return 2;
+        return 3;
+    }
+
+    /** Короткая метка для кода ошибки: G — приложение Google, T — «Распознавание речи Google», X — другие */
+    private static String label(ComponentName cn) {
+        String p = cn.getPackageName();
+        if (p.equals("com.google.android.googlequicksearchbox")) return "G";
+        if (p.equals("com.google.android.tts")) return "T";
+        if (p.startsWith("com.google.")) return "g";
+        String[] parts = p.split("\\.");
+        return "X(" + parts[parts.length - 1] + ")";
     }
 
     static ComponentName googleComponent(Context context) {
@@ -90,6 +139,7 @@ class GoogleStt {
             callback.onFail(errors.toString());
             return;
         }
+        currentIndex = modeIndex;
         int mode = modes.get(modeIndex);
         if (mode == MODE_GOOGLE_ADVANCED) {
             ArrayList<byte[]> one = new ArrayList<>();
@@ -104,7 +154,7 @@ class GoogleStt {
         if (errors.length() > 0) {
             errors.append(", ");
         }
-        errors.append(modeName(mode)).append(':').append(code);
+        errors.append(currentIndex >= 0 && currentIndex < modeLabels.size() ? modeLabels.get(currentIndex) : modeName(mode)).append(':').append(code);
     }
 
     private static String modeName(int mode) {
@@ -122,7 +172,7 @@ class GoogleStt {
 
     private SpeechRecognizer create(int mode) {
         if (mode == MODE_GOOGLE_ADVANCED || mode == MODE_GOOGLE_BASIC) {
-            ComponentName cn = googleComponent(context);
+            ComponentName cn = currentIndex >= 0 && currentIndex < modeServices.size() ? modeServices.get(currentIndex) : null;
             return cn != null ? SpeechRecognizer.createSpeechRecognizer(context, cn) : null;
         }
         if (mode == MODE_ON_DEVICE_BASIC && Build.VERSION.SDK_INT >= 31) {
@@ -257,7 +307,7 @@ class GoogleStt {
                 }
                 finished[0] = true;
                 cleanup.run();
-                FileLog.d("ghost stt mode " + modeName(mode) + " error " + error);
+                FileLog.d("ghost stt mode " + (currentIndex >= 0 && currentIndex < modeLabels.size() ? modeLabels.get(currentIndex) : modeName(mode)) + " error " + error);
                 cb.onError(error);
             }
 

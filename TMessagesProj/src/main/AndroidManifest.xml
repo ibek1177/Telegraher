@@ -81,6 +81,13 @@
 
     <queries>
         <package android:name="app.saver"/>
+        <!-- ghost: сервисы распознавания речи (Google и др.) для расшифровки голосовых -->
+        <package android:name="com.google.android.googlequicksearchbox"/>
+        <package android:name="com.google.android.tts"/>
+        <package android:name="com.google.android.as"/>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <package android:name="com.google.android.apps.maps"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
