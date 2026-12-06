@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Telegraher Ghost: чёрный фон с лёгким градиентом -->
+<!-- Иконка-самолётик: чёрный фон (основная) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -14,8 +14,8 @@
                 android:startY="0"
                 android:endX="0"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF26262B" />
-                <item android:offset="1" android:color="#FF050506" />
+                <item android:offset="0" android:color="#FF2C2C31" />
+                <item android:offset="1" android:color="#FF0A0A0C" />
             </gradient>
         </aapt:attr>
     </path>

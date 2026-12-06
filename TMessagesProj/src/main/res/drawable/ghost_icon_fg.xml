@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка-самолётик: белый бумажный самолётик (свой рисунок), летит вверх -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,26 L74,76 L54,66 Z" />
+    <path android:fillColor="#FFD9DCE3" android:pathData="M54,26 L34,76 L54,66 Z" />
+    <path android:fillColor="#FF9DA3B1" android:pathData="M54,66 L54,82 L50.5,67.8 Z" />
+    <path android:fillColor="#FFB8BDC8" android:pathData="M54,66 L54,82 L57.5,67.8 Z" />
+</vector>

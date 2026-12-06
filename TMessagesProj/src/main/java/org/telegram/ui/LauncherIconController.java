@@ -34,7 +34,7 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
+        DEFAULT("DefaultIcon", R.drawable.ghost_icon_bg, R.drawable.ghost_icon_fg, R.string.AppIconDefault),
         VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
         AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),
         PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium, true),
@@ -44,7 +44,8 @@ public class LauncherIconController {
         IBEK_VIOLET("IbekVioletIcon", R.drawable.ibek_bg_violet, R.drawable.ibek_fg_light, R.string.AppIconIbekViolet),
         IBEK_NEON("IbekNeonIcon", R.drawable.ibek_bg_neon, R.drawable.ibek_fg_neon, R.string.AppIconIbekNeon),
         IBEK_FROST("IbekFrostIcon", R.drawable.ibek_bg_frost, R.drawable.ibek_fg_light, R.string.AppIconIbekFrost),
-        IBEK_MONO("IbekMonoIcon", R.drawable.ibek_bg_mono, R.drawable.ibek_fg_mono, R.string.AppIconIbekMono);
+        IBEK_MONO("IbekMonoIcon", R.drawable.ibek_bg_mono, R.drawable.ibek_fg_mono, R.string.AppIconIbekMono),
+        IBEK_PLANE_BLUE("IbekPlaneBlueIcon", R.drawable.ghost_icon_bg_blue, R.drawable.ghost_icon_fg, R.string.AppIconPlaneBlue);
 
         public final String key;
         public final int background;

@@ -266,4 +266,5 @@
     <string name="GraherDeletedMediaUnavailable">Медиа удалили до того, как оно скачалось, Telegram больше не отдаёт этот файл</string>
     <string name="GraherCopyPhoto">Копировать фото</string>
     <string name="GraherPhotoCopied">Фото скопировано в буфер обмена</string>
+    <string name="AppIconDefault">Самолётик · Чёрный</string>
 </resources>
