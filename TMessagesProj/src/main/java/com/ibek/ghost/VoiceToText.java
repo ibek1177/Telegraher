@@ -145,6 +145,20 @@ public class VoiceToText {
             Toast.makeText(context, LocaleController.getString(R.string.GhostSttDownloadingAudio), Toast.LENGTH_LONG).show();
             return;
         }
+        if (groqKey().isEmpty() && !prefs().getBoolean("stt_groq_skip", false)) {
+            askGroqKey(fragment, mo, audio);
+            return;
+        }
+        if (!groqKey().isEmpty()) {
+            runGroq(fragment, mo, audio, () -> {
+                if (useGoogle() && googleAvailable(context)) {
+                    runGoogle(fragment, mo, audio, () -> runVosk(fragment, mo, audio));
+                } else {
+                    runVosk(fragment, mo, audio);
+                }
+            });
+            return;
+        }
         if (useGoogle() && googleAvailable(context)) {
             // системное распознавание требует разрешение на микрофон, даже когда звук берётся из файла
             if (Build.VERSION.SDK_INT >= 23 && context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -180,6 +194,158 @@ public class VoiceToText {
             return;
         }
         run(fragment, mo, audio, lang);
+    }
+
+    // ---------------- Whisper через Groq (по ключу пользователя) ----------------
+
+    private static final String KEY_GROQ = "stt_groq_key";
+
+    public static String groqKey() {
+        return prefs().getString(KEY_GROQ, "").trim();
+    }
+
+    public static void setGroqKey(String key) {
+        prefs().edit().putString(KEY_GROQ, key == null ? "" : key.trim()).apply();
+    }
+
+    /** Первый раз: предложить вставить ключ Groq (самый точный способ) */
+    private static void askGroqKey(BaseFragment fragment, MessageObject mo, File audio) {
+        Context context = fragment.getParentActivity();
+        if (context == null) {
+            return;
+        }
+        android.widget.LinearLayout box = new android.widget.LinearLayout(context);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = AndroidUtilities.dp(24);
+        box.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
+        org.telegram.ui.Components.EditTextBoldCursor et = new org.telegram.ui.Components.EditTextBoldCursor(context);
+        et.setHint("gsk_…");
+        et.setSingleLine(true);
+        et.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        et.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextHint));
+        et.setCursorColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        et.setCursorSize(AndroidUtilities.dp(20));
+        et.setCursorWidth(1.5f);
+        box.addView(et, new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+        AlertDialog.Builder b = new AlertDialog.Builder(context);
+        b.setTitle(LocaleController.getString(R.string.GhostSttGroqKey));
+        b.setMessage(LocaleController.getString(R.string.GhostSttGroqHowTo));
+        b.setView(box);
+        b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+            String key = et.getText() == null ? "" : et.getText().toString().trim();
+            setGroqKey(key);
+            if (key.isEmpty()) {
+                prefs().edit().putBoolean("stt_groq_skip", true).apply();
+            }
+            transcribe(fragment, mo);
+        });
+        b.setNegativeButton(LocaleController.getString(R.string.GhostSttGroqWithout), (d, w) -> {
+            prefs().edit().putBoolean("stt_groq_skip", true).apply();
+            transcribe(fragment, mo);
+        });
+        fragment.showDialog(b.create());
+    }
+
+    private static void runGroq(BaseFragment fragment, MessageObject mo, File audio, Runnable fallback) {
+        Context context = fragment.getParentActivity();
+        busy = true;
+        try {
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.voice_to_text, LocaleController.getString(R.string.GhostSttWorking)).show();
+        } catch (Throwable ignore) {
+        }
+        final String key = groqKey();
+        new Thread(() -> {
+            String text = null;
+            String error = null;
+            // до 3 попыток: сеть моргнула / сервер занят — повторяем, неверный ключ — сразу ошибка
+            for (int attempt = 0; attempt < 3 && text == null; attempt++) {
+                try {
+                    text = groqRequest(key, audio, mo.isRoundVideo() ? "video.mp4" : "voice.ogg");
+                    error = null;
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                    error = t.getMessage();
+                    if (error != null && (error.startsWith("HTTP 401") || error.startsWith("HTTP 403") || error.startsWith("HTTP 400") || error.startsWith("HTTP 413"))) {
+                        break;
+                    }
+                    try {
+                        Thread.sleep(attempt == 0 ? 1500 : 4000);
+                    } catch (InterruptedException ignore) {
+                    }
+                }
+            }
+            final String result = text;
+            final String err = error;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (result != null) {
+                    busy = false;
+                    applyResult(mo, result.trim().isEmpty() ? LocaleController.getString(R.string.GhostSttEmpty) : capitalize(result.trim()));
+                } else {
+                    busy = false;
+                    Context ctx = context != null ? context : ApplicationLoader.applicationContext;
+                    String shown = err != null && err.startsWith("HTTP 401") ? LocaleController.getString(R.string.GhostSttGroqBadKey)
+                            : LocaleController.formatString(R.string.GhostSttGroqFailed, err == null ? "?" : err);
+                    Toast.makeText(ctx, shown, Toast.LENGTH_LONG).show();
+                    fallback.run();
+                }
+            });
+        }, "ghost-stt-groq").start();
+    }
+
+    private static String groqRequest(String key, File audio, String fileName) throws Exception {
+        String boundary = "----ghost" + System.currentTimeMillis();
+        HttpURLConnection c = (HttpURLConnection) new URL("https://api.groq.com/openai/v1/audio/transcriptions").openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(90000);
+        c.setDoOutput(true);
+        c.setRequestMethod("POST");
+        c.setRequestProperty("Authorization", "Bearer " + key);
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+        try (OutputStream os = new java.io.BufferedOutputStream(c.getOutputStream())) {
+            String nl = "\r\n";
+            StringBuilder head = new StringBuilder();
+            head.append("--").append(boundary).append(nl)
+                    .append("Content-Disposition: form-data; name=\"model\"").append(nl).append(nl)
+                    .append("whisper-large-v3").append(nl)
+                    .append("--").append(boundary).append(nl)
+                    .append("Content-Disposition: form-data; name=\"response_format\"").append(nl).append(nl)
+                    .append("json").append(nl)
+                    .append("--").append(boundary).append(nl)
+                    .append("Content-Disposition: form-data; name=\"file\"; filename=\"").append(fileName).append("\"").append(nl)
+                    .append("Content-Type: application/octet-stream").append(nl).append(nl);
+            os.write(head.toString().getBytes("UTF-8"));
+            try (InputStream in = new java.io.FileInputStream(audio)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    os.write(buf, 0, n);
+                }
+            }
+            os.write((nl + "--" + boundary + "--" + nl).getBytes("UTF-8"));
+        }
+        int code = c.getResponseCode();
+        InputStream is = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        if (is != null) {
+            try (InputStream in = is) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    bos.write(buf, 0, n);
+                }
+            }
+        }
+        c.disconnect();
+        String body = bos.toString("UTF-8");
+        if (code < 200 || code >= 300) {
+            String msg = "HTTP " + code;
+            try {
+                msg += ": " + new JSONObject(body).getJSONObject("error").optString("message", "");
+            } catch (Throwable ignore) {
+            }
+            throw new Exception(msg.length() > 160 ? msg.substring(0, 160) : msg);
+        }
+        return new JSONObject(body).optString("text", "");
     }
 
     // ---------------- Google (через системное распознавание Android 13+) ----------------

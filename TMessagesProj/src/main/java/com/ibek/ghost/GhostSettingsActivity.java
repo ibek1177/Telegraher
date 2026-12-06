@@ -145,6 +145,33 @@ public class GhostSettingsActivity extends BaseFragment {
         sttHeader.setText(LocaleController.getString(R.string.GhostSttTitle));
         list.addView(sttHeader);
 
+        final org.telegram.ui.Cells.TextCell groqCell = new org.telegram.ui.Cells.TextCell(context);
+        groqCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        groqCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttGroqKey), LocaleController.getString(VoiceToText.groqKey().isEmpty() ? R.string.GhostSttGroqKeyNone : R.string.GhostSttGroqKeySet), R.drawable.msg_permissions, true);
+        groqCell.setOnClickListener(v -> {
+            LinearLayout box = new LinearLayout(context);
+            box.setOrientation(LinearLayout.VERTICAL);
+            int pad = org.telegram.messenger.AndroidUtilities.dp(22);
+            box.setPadding(pad, org.telegram.messenger.AndroidUtilities.dp(6), pad, 0);
+            final org.telegram.ui.Components.EditTextBoldCursor keyEt = makeCardField(context, VoiceToText.groqKey(), R.string.GhostSttGroqKeyHint, false);
+            box.addView(keyEt, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(context);
+            b.setTitle(LocaleController.getString(R.string.GhostSttGroqKey));
+            b.setMessage(LocaleController.getString(R.string.GhostSttGroqHowTo));
+            b.setView(box);
+            b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+                VoiceToText.setGroqKey(fieldText(keyEt));
+                groqCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttGroqKey), LocaleController.getString(VoiceToText.groqKey().isEmpty() ? R.string.GhostSttGroqKeyNone : R.string.GhostSttGroqKeySet), R.drawable.msg_permissions, true);
+            });
+            b.setNeutralButton(LocaleController.getString(R.string.Delete), (d, w) -> {
+                VoiceToText.setGroqKey("");
+                groqCell.setTextAndValueAndIcon(LocaleController.getString(R.string.GhostSttGroqKey), LocaleController.getString(R.string.GhostSttGroqKeyNone), R.drawable.msg_permissions, true);
+            });
+            b.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+            showDialog(b.create());
+        });
+        list.addView(groqCell);
+
         TextCheckCell sttGoogleCell = new TextCheckCell(context);
         sttGoogleCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         sttGoogleCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostSttGoogle), LocaleController.getString(R.string.GhostSttGoogleInfo), VoiceToText.useGoogle(), true, true);

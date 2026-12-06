@@ -133,10 +133,16 @@ class GoogleStt {
         nextMode();
     }
 
+    private boolean anyEmpty;
+
     private void nextMode() {
         modeIndex++;
         if (modeIndex >= modes.size()) {
-            callback.onFail(errors.toString());
+            if (errors.length() == 0 && anyEmpty) {
+                callback.onDone(""); // все сервисы честно ничего не расслышали
+            } else {
+                callback.onFail(errors.length() > 0 ? errors.toString() : "empty");
+            }
             return;
         }
         currentIndex = modeIndex;
@@ -185,9 +191,13 @@ class GoogleStt {
     private void runChunks(int mode, ArrayList<byte[]> chunks, int index, StringBuilder text, boolean advanced) {
         if (index >= chunks.size()) {
             String result = text.toString().trim();
-            if (result.isEmpty() && index > 0 && errors.length() == 0) {
-                callback.onDone("");
-            } else if (result.isEmpty()) {
+            if (result.isEmpty()) {
+                // сервис ничего не вернул (часто — слушал микрофон вместо файла) — пробуем следующий
+                anyEmpty = true;
+                if (errors.length() > 0) {
+                    errors.append(", ");
+                }
+                errors.append(currentIndex >= 0 && currentIndex < modeLabels.size() ? modeLabels.get(currentIndex) : modeName(mode)).append(":0");
                 nextMode();
             } else {
                 callback.onDone(result);
