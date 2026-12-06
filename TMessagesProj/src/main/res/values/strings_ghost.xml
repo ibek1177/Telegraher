@@ -186,4 +186,7 @@
     <string name="GhostTemplateSaveGeo">Сохранить в шаблоны</string>
     <string name="GhostTemplateSaveGeoInfo">Придумай короткое название. Потом в любом чате пиши «/» + название — локация отправится сразу.</string>
     <string name="GhostTemplateSavedGeo">Локация сохранена: /%1$s</string>
+    <string name="GhostSttGoogleFailedCode">Google не смог расшифровать (коды: %1$s) — пробую офлайн</string>
+    <string name="GhostSttNeedMic">Для распознавания Google нужно разрешение «Микрофон» для приложения (Настройки → Приложения → разрешения). Пока пробую офлайн.</string>
+    <string name="GhostSttAllowMic">Разреши доступ к микрофону — он нужен системному распознаванию Google. Потом нажми расшифровку ещё раз.</string>
 </resources>
