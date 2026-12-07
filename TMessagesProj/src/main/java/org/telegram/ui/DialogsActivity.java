@@ -5684,7 +5684,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } catch (Throwable ignore) {}
             actionBar.post(this::positionGhostButton);
 
-            // ghost: ёлочка — новогодний режим (снег, гирлянда, шапки снега на аватарках)
+            // ghost: снежинка — зимний режим (снег, метель, шапки снега на аватарках)
             ghostTreeButton = new ImageView(context);
             ghostTreeButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             ghostTreeButton.setImageResource(R.drawable.ghost_tree);
@@ -5751,21 +5751,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean ny = com.ibek.ghost.NewYear.on();
             android.graphics.drawable.Drawable tbg = ghostTreeButton.getBackground();
             if (tbg instanceof android.graphics.drawable.GradientDrawable) {
-                ((android.graphics.drawable.GradientDrawable) tbg).setColor(ny ? 0xFF1F8A4C : 0x55808080);
+                ((android.graphics.drawable.GradientDrawable) tbg).setColor(ny ? 0xFF4A90C8 : 0x55808080);
             }
             ghostTreeButton.setColorFilter(0xFFFFFFFF);
             ghostTreeButton.setAlpha(ny ? 1f : 0.55f);
         }
     }
 
-    /** ghost: долгое нажатие на ёлочку — какие эффекты включить */
+    /** ghost: долгое нажатие на снежинку — какие эффекты включить */
     private void showNewYearOptions() {
         Context ctx = getParentActivity();
         if (ctx == null) return;
         android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
-        String[] keys = {com.ibek.ghost.NewYear.KEY_SNOW, com.ibek.ghost.NewYear.KEY_STORM, com.ibek.ghost.NewYear.KEY_GARLAND, com.ibek.ghost.NewYear.KEY_CAPS};
-        int[] names = {R.string.GhostNySnow, R.string.GhostNyStorm, R.string.GhostNyGarland, R.string.GhostNyCaps};
+        String[] keys = {com.ibek.ghost.NewYear.KEY_SNOW, com.ibek.ghost.NewYear.KEY_STORM, com.ibek.ghost.NewYear.KEY_CAPS};
+        int[] names = {R.string.GhostNySnow, R.string.GhostNyStorm, R.string.GhostNyCaps};
         for (int i = 0; i < keys.length; i++) {
             final String key = keys[i];
             org.telegram.ui.Cells.TextCheckCell c = new org.telegram.ui.Cells.TextCheckCell(ctx);

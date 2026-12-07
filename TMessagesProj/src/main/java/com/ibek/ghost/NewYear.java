@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Random;
 
 /**
- * Новогодний режим: снег, метель, гирлянда под шапкой и снежные шапки на аватарках,
+ * Зима: снег, метель и снежные шапки на аватарках,
  * которые осыпаются при прокрутке и медленно нарастают от падающего снега.
  * Слой рисуется поверх экрана и не перехватывает нажатия.
  */
@@ -29,7 +29,6 @@ public class NewYear {
     public static final String KEY_ON = "ny_on";
     public static final String KEY_SNOW = "ny_snow";
     public static final String KEY_STORM = "ny_storm";
-    public static final String KEY_GARLAND = "ny_garland";
     public static final String KEY_CAPS = "ny_caps";
 
     public static boolean on() {
@@ -71,8 +70,6 @@ public class NewYear {
         private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint capPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dripPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint bulbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint wirePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
 
         // снежинки: x, y, r, speed, phase
@@ -93,9 +90,6 @@ public class NewYear {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             snowPaint.setColor(0xFFFFFFFF);
             dripPaint.setColor(0xFFEEF4FA);
-            wirePaint.setColor(0xFF2E4A2E);
-            wirePaint.setStyle(Paint.Style.STROKE);
-            wirePaint.setStrokeWidth(AndroidUtilities.dp(1.2f));
         }
 
         @Override
@@ -193,28 +187,6 @@ public class NewYear {
             ensureFlakes(w, h);
             time += 0.016f;
             getLocationInWindow(tmp);
-
-            // гирлянда под шапкой
-            if (actionBar != null && opt(KEY_GARLAND)) {
-                actionBar.getLocationInWindow(tmp2);
-                float gy = tmp2[1] - tmp[1] + actionBar.getHeight();
-                int bulbs = Math.max(8, w / AndroidUtilities.dp(26));
-                float step = w / (float) bulbs;
-                path.reset();
-                path.moveTo(0, gy);
-                for (int i = 0; i < bulbs; i++) {
-                    path.quadTo(step * i + step / 2, gy + AndroidUtilities.dp(7), step * (i + 1), gy);
-                }
-                canvas.drawPath(path, wirePaint);
-                int[] colors = {0xFFFF5B5B, 0xFFFFD54A, 0xFF4ADE80, 0xFF60A5FA};
-                for (int i = 0; i < bulbs; i++) {
-                    float blink = (float) (0.55 + 0.45 * Math.sin(time * 3.2 + (i % 4) * 1.6));
-                    bulbPaint.setColor(colors[i % 4]);
-                    bulbPaint.setAlpha((int) (255 * blink));
-                    float bx = step * i + step / 2, by = gy + AndroidUtilities.dp(6);
-                    canvas.drawOval(bx - AndroidUtilities.dp(3), by, bx + AndroidUtilities.dp(3), by + AndroidUtilities.dp(8), bulbPaint);
-                }
-            }
 
             // шапки на аватарках + осыпание при прокрутке
             ArrayList<float[]> visibleCaps = null;

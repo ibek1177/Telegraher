@@ -265,10 +265,9 @@
     <string name="GhostInboxRead">Прочитанные чаты</string>
     <string name="GhostInboxArchived">Архив</string>
     <string name="GhostInboxOnlyUnreadShort">только непрочитанные</string>
-    <string name="GhostNyTitle">Новогодний режим</string>
+    <string name="GhostNyTitle">Зима</string>
     <string name="GhostNySnow">Снег</string>
     <string name="GhostNyStorm">Метель с вихрем</string>
-    <string name="GhostNyGarland">Гирлянда под шапкой</string>
     <string name="GhostNyCaps">Снег на аватарках</string>
     <string name="GhostHideAds">Реклама в каналах</string>
     <string name="GhostHideAdsInfo">Не показывать спонсорские сообщения в каналах и ботах</string>
