@@ -69,7 +69,10 @@ public class Weather {
         return prefs().getString("city", "");
     }
 
+    private static volatile Data mem;
+
     public static Data cached() {
+        if (mem != null) return mem;
         SharedPreferences p = prefs();
         if (!p.contains("time")) return null;
         Data d = new Data();
@@ -80,10 +83,12 @@ public class Weather {
         d.day = p.getBoolean("day", true);
         d.time = p.getLong("time", 0);
         d.place = p.getString("place", "");
+        mem = d;
         return d;
     }
 
     private static void save(Data d) {
+        mem = d;
         prefs().edit().putInt("temp", d.temp).putInt("min", d.min).putInt("max", d.max).putInt("code", d.code)
                 .putBoolean("day", d.day).putLong("time", d.time).putString("place", d.place == null ? "" : d.place).apply();
     }
@@ -141,7 +146,7 @@ public class Weather {
     /** Обновить, если данные старше 30 минут (или force). Результат — в UI-потоке. */
     public static void refresh(boolean force, Utilities.Callback<Data> done) {
         Data d = cached();
-        if (!on()) return;
+        if (!on() && !NewYear.on()) return;
         if (!force && d != null && System.currentTimeMillis() - d.time < STALE_MS) {
             if (done != null) done.run(d);
             return;

@@ -5701,7 +5701,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showNewYearOptions();
                 return true;
             });
-            actionBar.addView(ghostTreeButton, LayoutHelper.createFrame(34, 34, Gravity.TOP | Gravity.LEFT));
+            // кнопку сезона в шапке не показываем: эффекты погоды включаются в настройках призрака
+            ghostTreeButton = null;
             updateGhostCornerButton();
             // ghost: погода сразу после названия
             ghostWeatherView = new com.ibek.ghost.Weather.WeatherView(context);

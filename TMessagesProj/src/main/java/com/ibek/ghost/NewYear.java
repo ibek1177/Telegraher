@@ -32,6 +32,8 @@ import java.util.Random;
 public class NewYear {
 
     public static final int WINTER = 0, SPRING = 1, SUMMER = 2, AUTUMN = 3;
+    // эффекты по погоде
+    public static final int RAIN = 4, STORM = 5, FOG = 6, CLEAR = 7;
 
     public static final String KEY_ON = "ny_on";
     public static final String KEY_SEASON = "season_mode"; // -1 авто, 0..3 вручную
@@ -67,6 +69,35 @@ public class NewYear {
         return AUTUMN;
     }
 
+    /**
+     * Какой эффект показывать: как за окном. Снег — снег, дождь — капли, гроза — ливень с молниями,
+     * туман — туман. Без осадков — по сезону: весной лепестки, летом солнце и бабочки, осенью листья,
+     * зимой ясное небо (солнце днём, звёзды ночью).
+     */
+    public static int effect() {
+        Weather.Data w = Weather.cached();
+        if (w == null) return season();
+        int c = w.code;
+        if (c >= 71 && c <= 77 || c == 85 || c == 86) return WINTER;
+        if (c >= 95) return STORM;
+        if (c >= 51 && c <= 67 || c >= 80 && c <= 82) return RAIN;
+        if (c == 45 || c == 48) return FOG;
+        int s = season();
+        if (s == WINTER) return CLEAR;
+        if (s == SUMMER && !w.day) return CLEAR;
+        return s;
+    }
+
+    static boolean night() {
+        Weather.Data w = Weather.cached();
+        return w != null && !w.day;
+    }
+
+    static boolean cloudy() {
+        Weather.Data w = Weather.cached();
+        return w != null && w.code >= 2;
+    }
+
     public static int icon(int season) {
         switch (season) {
             case SPRING: return R.drawable.ghost_season_spring;
@@ -85,7 +116,7 @@ public class NewYear {
         }
     }
 
-    private static final int[] WASH = {0x4A90C8, 0x46BE6E, 0xF0B43C, 0xDC6E28};
+    private static final int[] WASH = {0x4A90C8, 0x46BE6E, 0xF0B43C, 0xDC6E28, 0x5A7EA0, 0x3C4A66, 0xA0A8B0, 0xF0B43C};
     private static final int[] PETAL = {0xFFF8C8DC, 0xFFF4A6C4, 0xFFFBE3EC, 0xFFF7B6D0};
     private static final int[] LEAF = {0xFFE67E22, 0xFFD35400, 0xFFF1C40F, 0xFFC0392B, 0xFFE5A03A};
     private static final int[] WINGS = {0xFFFF9F43, 0xFFFECA57, 0xFF54A0FF, 0xFFFF6B6B};
@@ -141,6 +172,7 @@ public class NewYear {
         private float[] butterfly; // x, y, vx, size, phase, color
         private int lastOffset = Integer.MIN_VALUE;
         private float time;
+        private float nextFlash, flashStart = -10;
         private final int[] tmp = new int[2];
         private final int[] tmp2 = new int[2];
         private LinearGradient washTop, washBottom;
@@ -204,6 +236,25 @@ public class NewYear {
                     o[3] = -dp(0.1f + r01() * 0.25f);
                     if (edge) o[1] = h + dp(10);
                     break;
+                case RAIN:
+                case STORM:
+                    o[2] = dp(10 + r01() * 9);                 // длина капли
+                    o[3] = dp((s == STORM ? 13 : 10) + r01() * 5); // скорость
+                    o[1] = edge ? -o[2] - r01() * dp(60) : o[1];
+                    break;
+                case FOG:
+                    o[0] = edge ? -dp(260) : r01() * w;
+                    o[1] = dp(60) + r01() * Math.max(1, h - dp(120));
+                    o[2] = dp(140 + r01() * 140);              // ширина полосы тумана
+                    o[3] = dp(0.15f + r01() * 0.25f);          // дрейф вправо
+                    o[7] = 0.05f + r01() * 0.07f;              // прозрачность
+                    break;
+                case CLEAR:
+                    o[0] = r01() * w;
+                    o[1] = r01() * dp(260);                    // звёзды наверху
+                    o[2] = dp(0.6f + r01() * 1.2f);
+                    o[3] = 0;
+                    break;
                 default:
                     o[2] = dp(6 + r01() * 5);
                     o[3] = dp(0.7f + r01() * 0.7f);
@@ -216,7 +267,7 @@ public class NewYear {
         private void ensureAmb(int s, int w, int h) {
             if (amb != null && ambSeason == s) return;
             float area = w * h / (AndroidUtilities.density * AndroidUtilities.density) / (320f * 540f);
-            int base = s == WINTER ? 70 : s == SPRING ? 26 : s == SUMMER ? 34 : 16;
+            int base = s == WINTER ? 70 : s == SPRING ? 26 : s == SUMMER ? 34 : s == RAIN ? 80 : s == STORM ? 130 : s == FOG ? 6 : s == CLEAR ? 30 : 16;
             int n = Math.max(8, Math.min(base * 2, Math.round(base * area)));
             amb = new float[n][8];
             for (float[] o : amb) spawnAmb(o, s, w, h, false);
@@ -230,7 +281,9 @@ public class NewYear {
         }
 
         private void addItem(Decor d, int season, float angle) {
-            if (season == SPRING) {
+            if (season == RAIN || season == STORM) {
+                d.items.add(new float[]{angle, 0, 0, 0.06f + r01() * 0.05f});
+            } else if (season == SPRING) {
                 d.items.add(new float[]{angle, rnd.nextInt(PETAL.length), r01() * 6.28f, 0.15f + r01() * 0.06f});
             } else {
                 d.items.add(new float[]{angle, rnd.nextInt(LEAF.length), angle + 1.57f + (r01() - 0.5f) * 1.2f, 0.36f + r01() * 0.1f});
@@ -250,7 +303,7 @@ public class NewYear {
                 d.season = season;
                 d.amt = 0.85f + r01() * 0.15f;
                 d.items.clear();
-                int n = season == SPRING ? 2 + rnd.nextInt(3) : season == AUTUMN ? 1 + rnd.nextInt(3) : 0;
+                int n = season == SPRING ? 2 + rnd.nextInt(3) : season == AUTUMN ? 1 + rnd.nextInt(3) : season == RAIN || season == STORM ? 2 + rnd.nextInt(3) : 0;
                 for (int i = 0; i < n; i++) addItem(d, season, randomTopAngle());
             }
             return d;
@@ -302,6 +355,19 @@ public class NewYear {
             stroke.setStrokeWidth(dp(0.8f));
             c.drawLine(0, -r * 0.8f, 0, r * 1.05f, stroke);
             c.restore();
+        }
+
+        private void drawDrop(Canvas c, float x, float y, float r, int alpha) {
+            paint.setColor(0xFFCFE6FF);
+            paint.setAlpha(alpha * 170 / 255);
+            path.reset();
+            path.moveTo(x, y - r * 1.5f);
+            path.quadTo(x + r * 1.05f, y - r * 0.1f, x, y + r);
+            path.quadTo(x - r * 1.05f, y - r * 0.1f, x, y - r * 1.5f);
+            c.drawPath(path, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(alpha * 200 / 255);
+            c.drawCircle(x - r * 0.3f, y - r * 0.2f, r * 0.28f, paint);
         }
 
         private void drawFlower(Canvas c, float x, float y, float r, int color) {
@@ -366,11 +432,12 @@ public class NewYear {
         }
 
         private void drawWash(Canvas c, int s, int w, int h) {
-            if (washFor != s || washH != h) {
-                int rgb = WASH[s];
+            int key = s * 2 + (night() ? 1 : 0);
+            if (washFor != key || washH != h) {
+                int rgb = s == CLEAR && night() ? 0x3A4A8A : WASH[s];
                 washTop = new LinearGradient(0, 0, 0, dp(230), 0x38000000 | rgb, rgb, Shader.TileMode.CLAMP);
                 washBottom = new LinearGradient(0, h - dp(120), 0, h, rgb, 0x1F000000 | rgb, Shader.TileMode.CLAMP);
-                washFor = s;
+                washFor = key;
                 washH = h;
             }
             capPaint.setShader(washTop);
@@ -438,13 +505,14 @@ public class NewYear {
             }
             int w = getWidth(), h = getHeight();
             if (w == 0 || h == 0) return;
-            int s = season();
+            int s = effect();
             ensureAmb(s, w, h);
             time += 0.016f;
             getLocationInWindow(tmp);
 
             drawWash(canvas, s, w, h);
-            if (s == SUMMER) drawSun(canvas, w);
+            boolean sunny = (s == SUMMER || s == CLEAR) && !night() && !cloudy();
+            if (sunny) drawSun(canvas, w);
 
             // украшения на аватарках
             ArrayList<float[]> vis = null;      // x, y, r
@@ -484,6 +552,18 @@ public class NewYear {
                             }
                         }
                         drawSnowCap(canvas, x, y, r, d.amt, d.seed, d.tilt);
+                    } else if (s == RAIN || s == STORM) {
+                        // капли на аватарке: при прокрутке стряхиваются
+                        for (int k = d.items.size() - 1; k >= 0; k--) {
+                            float[] it = d.items.get(k);
+                            float ix = x + (float) Math.cos(it[0]) * r * 0.92f, iy = y + (float) Math.sin(it[0]) * r * 0.92f;
+                            if (speed > 2.5f && r01() < Math.min(0.6f, speed * 0.02f)) {
+                                d.items.remove(k);
+                                parts.add(new float[]{4, ix, iy, dp((r01() - 0.5f) * 2), v * 0.2f, r * it[3], 1, 0, 0, 0, 0, 0});
+                                continue;
+                            }
+                            drawDrop(canvas, ix, iy, r * it[3], 255);
+                        }
                     } else if (s == SPRING || s == AUTUMN) {
                         // ветер от прокрутки срывает прилипшие цветочки/листики
                         for (int k = d.items.size() - 1; k >= 0; k--) {
@@ -509,7 +589,7 @@ public class NewYear {
                                 drawLeaf(canvas, ix, iy, r * it[3], it[2], LEAF[(int) it[1]], 1, 255);
                             }
                         }
-                    } else {
+                    } else if (sunny) {
                         float g = (time + d.glint) % 6f;
                         if (g < 0.6f) {
                             float gx = x - r + (g / 0.6f) * 2 * r;
@@ -536,8 +616,8 @@ public class NewYear {
             // осыпающиеся частицы
             for (int i = parts.size() - 1; i >= 0; i--) {
                 float[] p = parts.get(i);
-                if (p[0] == 0) {
-                    p[4] += dp(0.12f);
+                if (p[0] == 0 || p[0] == 4) {
+                    p[4] += dp(p[0] == 4 ? 0.3f : 0.12f);
                     p[3] *= 0.985f;
                     p[1] += p[3];
                     p[2] += p[4];
@@ -554,8 +634,10 @@ public class NewYear {
                     parts.remove(i);
                     continue;
                 }
-                int alpha = (int) (255 * Math.max(0, Math.min(1, p[0] == 0 ? p[6] : p[6] * 1.5f)));
-                if (p[0] == 0) {
+                int alpha = (int) (255 * Math.max(0, Math.min(1, p[0] == 0 || p[0] == 4 ? p[6] : p[6] * 1.5f)));
+                if (p[0] == 4) {
+                    drawDrop(canvas, p[1], p[2], p[5], alpha);
+                } else if (p[0] == 0) {
                     paint.setColor(0xFFFFFFFF);
                     paint.setAlpha(alpha);
                     canvas.drawCircle(p[1], p[2], p[11] > 0 ? p[5] * 1.6f : p[5], paint);
@@ -569,7 +651,8 @@ public class NewYear {
 
             // фоновые частицы
             if (opt(KEY_SNOW)) {
-                boolean storm = s == WINTER && opt(KEY_STORM);
+                Weather.Data wd = Weather.cached();
+                boolean storm = s == WINTER && wd != null && (wd.code == 75 || wd.code == 86); // сильный снег — метель
                 float cx = w / 2f, cy = h * 0.45f;
                 for (float[] o : amb) {
                     switch (s) {
@@ -600,6 +683,46 @@ public class NewYear {
                             paint.setAlpha((int) (255 * (0.35f + 0.35f * Math.sin(time * 3 + o[4]))));
                             canvas.drawCircle(o[0], o[1], o[2], paint);
                             break;
+                        case RAIN:
+                        case STORM: {
+                            float slant = dp(s == STORM ? 2.2f : 1.1f);
+                            o[1] += o[3];
+                            o[0] += slant;
+                            stroke.setColor(0xFFB8D8F0);
+                            stroke.setAlpha(s == STORM ? 150 : 120);
+                            stroke.setStrokeWidth(dp(1.2f));
+                            canvas.drawLine(o[0], o[1], o[0] - slant * o[2] / o[3], o[1] - o[2], stroke);
+                            if (o[1] > h) {
+                                // брызги внизу
+                                if (parts.size() < 300 && r01() < 0.35f) {
+                                    for (int q = 0; q < 2; q++) {
+                                        parts.add(new float[]{4, o[0], h - dp(2), dp((r01() - 0.5f) * 2.4f), -dp(1.5f + r01() * 1.5f), dp(0.9f), 0.7f, 0, 0, 0, 0, 0});
+                                    }
+                                }
+                                spawnAmb(o, s, w, h, true);
+                                continue;
+                            }
+                            break;
+                        }
+                        case FOG:
+                            o[0] += o[3];
+                            paint.setColor(0xFFDDE3EA);
+                            for (int q = 0; q < 3; q++) {
+                                paint.setAlpha((int) (255 * o[7] * (1 - q * 0.25f)));
+                                float hw = o[2] * (1 - q * 0.22f), hh = dp(26) * (1 - q * 0.2f);
+                                rect.set(o[0] - hw / 2, o[1] - hh / 2 + (float) Math.sin(time * 0.4f + o[4] + q) * dp(4), o[0] + hw / 2, o[1] + hh / 2);
+                                canvas.drawOval(rect, paint);
+                            }
+                            if (o[0] - o[2] / 2 > w) spawnAmb(o, s, w, h, true);
+                            continue;
+                        case CLEAR:
+                            if (night()) {
+                                float tw = 0.45f + 0.45f * (float) Math.sin(time * 2.2f + o[4] * 3);
+                                paint.setColor(0xFFFFFFFF);
+                                paint.setAlpha((int) (255 * tw));
+                                canvas.drawCircle(o[0], o[1], o[2], paint);
+                            }
+                            continue;
                         default:
                             o[1] += o[3];
                             o[0] += (float) Math.sin(time * 1.3f + o[4]) * dp(1.3f) + dp(0.3f);
@@ -608,7 +731,7 @@ public class NewYear {
                             break;
                     }
                     // частица упала на аватарку: снег медленно нарастает, лепесток/листик прилипает там, где упал
-                    if (vis != null && s != SUMMER) {
+                    if (vis != null && s != SUMMER && s != CLEAR && s != FOG) {
                         for (int k = 0; k < vis.size(); k++) {
                             float[] a = vis.get(k);
                             float dx = o[0] - a[0], dy = o[1] - a[1];
@@ -623,8 +746,9 @@ public class NewYear {
                                 }
                             } else if (dist > a[2] * 0.75f && dist < a[2] * 1.05f) {
                                 Decor d = visDecor.get(k);
-                                int max = s == SPRING ? 5 : 4;
-                                if (d.items.size() < max && r01() < (s == SPRING ? 0.35f : 0.55f)) {
+                                boolean wet = s == RAIN || s == STORM;
+                                int max = s == SPRING ? 5 : wet ? 6 : 4;
+                                if (d.items.size() < max && r01() < (s == SPRING ? 0.35f : wet ? 0.08f : 0.55f)) {
                                     addItem(d, s, (float) Math.atan2(dy, dx));
                                     spawnAmb(o, s, w, h, true);
                                 }
@@ -637,7 +761,23 @@ public class NewYear {
                     }
                 }
             }
-            if (s == SUMMER) {
+            if (s == STORM) {
+                // молния: двойная вспышка раз в 6–15 секунд
+                if (nextFlash <= 0) nextFlash = time + 6 + r01() * 9;
+                if (time >= nextFlash) {
+                    flashStart = time;
+                    nextFlash = time + 6 + r01() * 9;
+                }
+                float ft = time - flashStart;
+                float fa = ft < 0.12f ? 0.30f * (1 - ft / 0.12f) : ft > 0.2f && ft < 0.36f ? 0.22f * (1 - (ft - 0.2f) / 0.16f) : 0;
+                if (fa > 0) {
+                    paint.setColor(0xFFFFFFFF);
+                    paint.setAlpha((int) (255 * fa));
+                    canvas.drawRect(0, 0, w, h, paint);
+                }
+            }
+            Weather.Data wd2 = Weather.cached();
+            if (s == SUMMER && !night() && (wd2 == null || wd2.temp >= 12)) {
                 if (butterfly == null && r01() < 0.004f) {
                     boolean left = r01() < 0.5f;
                     butterfly = new float[]{left ? -dp(20) : w + dp(20), dp(120) + r01() * Math.max(1, h - dp(240)), dp(left ? 1.2f : -1.2f), dp(9), r01() * 6, rnd.nextInt(WINGS.length)};

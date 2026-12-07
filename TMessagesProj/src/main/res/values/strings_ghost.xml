@@ -297,4 +297,7 @@
     <string name="GhostWeatherRain">Дождь</string>
     <string name="GhostWeatherSnow">Снег</string>
     <string name="GhostWeatherStorm">Гроза</string>
+    <string name="GhostWeatherFx">Эффекты погоды</string>
+    <string name="GhostWeatherFxInfo">Как за окном: снег, дождь с каплями, гроза с молниями, туман, звёзды ночью. Без осадков — по сезону: лепестки весной, листья осенью, солнце и бабочки летом</string>
+    <string name="GhostWeatherDecorInfo">Снег, капли, цветочки и листья на аватарках — осыпаются, когда листаешь</string>
 </resources>

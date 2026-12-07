@@ -128,6 +128,30 @@ public class GhostSettingsActivity extends BaseFragment {
         list.addView(weatherCell);
         addTool(context, list, R.string.GhostWeatherPlace, R.drawable.msg_location, true, () -> Weather.choosePlace(this, null));
 
+        TextCheckCell fxCell = new TextCheckCell(context);
+        fxCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        fxCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostWeatherFx), LocaleController.getString(R.string.GhostWeatherFxInfo),
+                NewYear.on(), true, true);
+        fxCell.setOnClickListener(v -> {
+            boolean val = !NewYear.on();
+            NewYear.setOn(val);
+            fxCell.setChecked(val);
+            if (val) Weather.refresh(false, null);
+        });
+        list.addView(fxCell);
+
+        TextCheckCell decorCell = new TextCheckCell(context);
+        decorCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        decorCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostNyCaps), LocaleController.getString(R.string.GhostWeatherDecorInfo),
+                NewYear.opt(NewYear.KEY_CAPS), true, true);
+        decorCell.setOnClickListener(v -> {
+            boolean val = !NewYear.opt(NewYear.KEY_CAPS);
+            Extras.set(NewYear.KEY_CAPS, val);
+            decorCell.setChecked(val);
+            NewYear.refreshAll();
+        });
+        list.addView(decorCell);
+
         addTool(context, list, R.string.GhostAutoReply, R.drawable.msg_bot, true, () -> presentFragment(new AutoReplyActivity()));
         addTool(context, list, R.string.GhostProfileHistory, R.drawable.msg_contacts_time, true, () -> presentFragment(new ProfileHistoryActivity()));
         addTool(context, list, R.string.GhostInbox, R.drawable.msg_list, true, () -> presentFragment(new UnifiedInboxActivity()));
