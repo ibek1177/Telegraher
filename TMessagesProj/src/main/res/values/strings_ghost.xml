@@ -265,12 +265,17 @@
     <string name="GhostInboxRead">Прочитанные чаты</string>
     <string name="GhostInboxArchived">Архив</string>
     <string name="GhostInboxOnlyUnreadShort">только непрочитанные</string>
-    <string name="GhostNyTitle">Зима</string>
-    <string name="GhostNySnow">Снег</string>
-    <string name="GhostNyStorm">Метель с вихрем</string>
-    <string name="GhostNyCaps">Снег на аватарках</string>
+    <string name="GhostNyTitle">Времена года</string>
+    <string name="GhostNySnow">Падающие снег, лепестки, листья</string>
+    <string name="GhostNyStorm">Метель с вихрем (зимой)</string>
+    <string name="GhostNyCaps">Украшения на аватарках</string>
     <string name="GhostHideAds">Реклама в каналах</string>
     <string name="GhostHideAdsInfo">Не показывать спонсорские сообщения в каналах и ботах</string>
     <string name="GhostSaveSecret">Сохранять одноразовые фото и видео</string>
     <string name="GhostSaveSecretInfo">Когда открываешь «просмотр один раз» или фото с таймером — копия сразу уходит в галерею</string>
+    <string name="GhostSeasonAuto">Авто — по календарю</string>
+    <string name="GhostSeasonWinter">Зима</string>
+    <string name="GhostSeasonSpring">Весна</string>
+    <string name="GhostSeasonSummer">Лето</string>
+    <string name="GhostSeasonAutumn">Осень</string>
 </resources>

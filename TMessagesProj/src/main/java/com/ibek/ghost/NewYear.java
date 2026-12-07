@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,23 +14,30 @@ import android.view.ViewGroup;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
 import org.telegram.ui.Cells.DialogCell;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Random;
 
 /**
- * Зима: снег, метель и снежные шапки на аватарках,
- * которые осыпаются при прокрутке и медленно нарастают от падающего снега.
- * Слой рисуется поверх экрана и не перехватывает нажатия.
+ * «Времена года»: поверх экрана рисуется сезон.
+ * Зима — снег/метель и снежные шапки на аватарках; весна — лепестки и цветочки на аватарках;
+ * лето — солнце, блики и бабочки; осень — кружащиеся листья, листик на аватарке.
+ * При прокрутке украшения осыпаются и потом медленно нарастают от падающих частиц.
+ * Слой не перехватывает нажатия. Сезон выбирается сам по месяцу или вручную.
  */
 public class NewYear {
 
+    public static final int WINTER = 0, SPRING = 1, SUMMER = 2, AUTUMN = 3;
+
     public static final String KEY_ON = "ny_on";
-    public static final String KEY_SNOW = "ny_snow";
-    public static final String KEY_STORM = "ny_storm";
-    public static final String KEY_CAPS = "ny_caps";
+    public static final String KEY_SEASON = "season_mode"; // -1 авто, 0..3 вручную
+    public static final String KEY_SNOW = "ny_snow";       // падающие частицы
+    public static final String KEY_STORM = "ny_storm";     // метель зимой
+    public static final String KEY_CAPS = "ny_caps";       // украшения на аватарках
 
     public static boolean on() {
         return Extras.get(KEY_ON, false);
@@ -39,7 +47,60 @@ public class NewYear {
         return Extras.get(key, !KEY_STORM.equals(key));
     }
 
+    public static int seasonMode() {
+        return Extras.getInt(KEY_SEASON, -1);
+    }
+
+    public static void setSeasonMode(int m) {
+        Extras.setInt(KEY_SEASON, m);
+        decor.clear();
+        refreshAll();
+    }
+
+    public static int season() {
+        int m = seasonMode();
+        if (m >= 0 && m <= 3) return m;
+        int month = Calendar.getInstance().get(Calendar.MONTH);
+        if (month == Calendar.DECEMBER || month <= Calendar.FEBRUARY) return WINTER;
+        if (month <= Calendar.MAY) return SPRING;
+        if (month <= Calendar.AUGUST) return SUMMER;
+        return AUTUMN;
+    }
+
+    public static int icon(int season) {
+        switch (season) {
+            case SPRING: return R.drawable.ghost_season_spring;
+            case SUMMER: return R.drawable.ghost_season_summer;
+            case AUTUMN: return R.drawable.ghost_season_autumn;
+            default: return R.drawable.ghost_tree;
+        }
+    }
+
+    public static int buttonColor(int season) {
+        switch (season) {
+            case SPRING: return 0xFF3FAE6A;
+            case SUMMER: return 0xFFE0A526;
+            case AUTUMN: return 0xFFD2691E;
+            default: return 0xFF4A90C8;
+        }
+    }
+
+    private static final int[] WASH = {0x4A90C8, 0x46BE6E, 0xF0B43C, 0xDC6E28};
+    private static final int[] PETAL = {0xFFF8C8DC, 0xFFF4A6C4, 0xFFFBE3EC, 0xFFF7B6D0};
+    private static final int[] LEAF = {0xFFE67E22, 0xFFD35400, 0xFFF1C40F, 0xFFC0392B, 0xFFE5A03A};
+    private static final int[] WINGS = {0xFFFF9F43, 0xFFFECA57, 0xFF54A0FF, 0xFFFF6B6B};
+
     private static final ArrayList<Overlay> overlays = new ArrayList<>();
+    /** украшения аватарки: снег (amt), семя формы, наклон, блик и прилипшие цветочки/листики */
+    static class Decor {
+        float amt, seed, tilt, glint;
+        int season = -1;
+        // прилипшие: угол на верхней дуге, индекс цвета, поворот, размер (доля радиуса)
+        final ArrayList<float[]> items = new ArrayList<>();
+    }
+
+    /** общие для всех экранов, чтобы украшения не появлялись заново при каждом открытии */
+    private static final HashMap<Long, Decor> decor = new HashMap<>();
 
     public static void setOn(boolean v) {
         Extras.set(KEY_ON, v);
@@ -48,15 +109,13 @@ public class NewYear {
 
     public static void refreshAll() {
         for (Overlay o : new ArrayList<>(overlays)) {
+            o.reset();
             o.invalidate();
         }
     }
 
-    /** общие шапки для всех экранов — чтобы снег не появлялся заново при каждом открытии */
-    private static final HashMap<Long, float[]> caps = new HashMap<>();
-
     public static Overlay attach(ViewGroup parent, RecyclerView list, View actionBar) {
-        Overlay o = new Overlay(parent.getContext(), list, actionBar);
+        Overlay o = new Overlay(parent.getContext(), list);
         parent.addView(o, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return o;
     }
@@ -65,31 +124,43 @@ public class NewYear {
     public static class Overlay extends View {
 
         private final RecyclerView list;
-        private final View actionBar;
         private final Random rnd = new Random();
-        private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint capPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint dripPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
+        private final RectF rect = new RectF();
+        private LinearGradient capShader;
+        private final android.graphics.Matrix capMatrix = new android.graphics.Matrix();
 
-        // снежинки: x, y, r, speed, phase
-        private float[][] flakes;
-        // осыпающийся снег: x, y, vx, vy, r, life, clump
+        // фоновые частицы: x, y, r, v, phase, rot, vrot, color
+        private float[][] amb;
+        private int ambSeason = -1;
+        // осыпающиеся: kind(0 снег,1 лепесток,3 лист), x, y, vx, vy, r, life, rot, vrot, color, phase, clump
         private final ArrayList<float[]> parts = new ArrayList<>();
+        private float[] butterfly; // x, y, vx, size, phase, color
         private int lastOffset = Integer.MIN_VALUE;
         private float time;
         private final int[] tmp = new int[2];
         private final int[] tmp2 = new int[2];
+        private LinearGradient washTop, washBottom;
+        private int washFor = -1, washH;
 
-        Overlay(Context context, RecyclerView list, View actionBar) {
+        Overlay(Context context, RecyclerView list) {
             super(context);
             this.list = list;
-            this.actionBar = actionBar;
             setClickable(false);
             setFocusable(false);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            snowPaint.setColor(0xFFFFFFFF);
-            dripPaint.setColor(0xFFEEF4FA);
+            stroke.setStyle(Paint.Style.STROKE);
+        }
+
+        void reset() {
+            amb = null;
+            ambSeason = -1;
+            parts.clear();
+            butterfly = null;
+            washFor = -1;
         }
 
         @Override
@@ -104,33 +175,146 @@ public class NewYear {
             super.onDetachedFromWindow();
         }
 
-        private void ensureFlakes(int w, int h) {
-            int count = Math.max(40, Math.min(110, w * h / AndroidUtilities.dp(1) / AndroidUtilities.dp(1) / 2600));
-            if (flakes != null && flakes.length == count) return;
-            flakes = new float[count][5];
-            for (float[] f : flakes) {
-                f[0] = rnd.nextFloat() * w;
-                f[1] = rnd.nextFloat() * h;
-                f[2] = AndroidUtilities.dp(0.6f + rnd.nextFloat() * 1.8f);
-                f[3] = AndroidUtilities.dp(0.25f + rnd.nextFloat() * 0.7f);
-                f[4] = rnd.nextFloat() * 6.28f;
+        private float dp(float v) {
+            return AndroidUtilities.dp(v);
+        }
+
+        private float r01() {
+            return rnd.nextFloat();
+        }
+
+        private void spawnAmb(float[] o, int s, int w, int h, boolean edge) {
+            o[0] = r01() * w;
+            o[1] = edge ? -dp(10) : r01() * h;
+            o[4] = r01() * 6.28f;
+            o[5] = r01() * 6.28f;
+            o[6] = (r01() - 0.5f) * 0.05f;
+            switch (s) {
+                case WINTER:
+                    o[2] = dp(0.6f + r01() * 1.8f);
+                    o[3] = dp(0.25f + r01() * 0.7f);
+                    break;
+                case SPRING:
+                    o[2] = dp(3 + r01() * 3);
+                    o[3] = dp(0.5f + r01() * 0.6f);
+                    o[7] = rnd.nextInt(PETAL.length);
+                    break;
+                case SUMMER:
+                    o[2] = dp(0.8f + r01() * 1.6f);
+                    o[3] = -dp(0.1f + r01() * 0.25f);
+                    if (edge) o[1] = h + dp(10);
+                    break;
+                default:
+                    o[2] = dp(6 + r01() * 5);
+                    o[3] = dp(0.7f + r01() * 0.7f);
+                    o[6] = (r01() - 0.5f) * 0.06f;
+                    o[7] = rnd.nextInt(LEAF.length);
+                    break;
             }
+        }
+
+        private void ensureAmb(int s, int w, int h) {
+            if (amb != null && ambSeason == s) return;
+            float area = w * h / (AndroidUtilities.density * AndroidUtilities.density) / (320f * 540f);
+            int base = s == WINTER ? 70 : s == SPRING ? 26 : s == SUMMER ? 34 : 16;
+            int n = Math.max(8, Math.min(base * 2, Math.round(base * area)));
+            amb = new float[n][8];
+            for (float[] o : amb) spawnAmb(o, s, w, h, false);
+            ambSeason = s;
+            parts.clear();
+            butterfly = null;
+        }
+
+        private float randomTopAngle() {
+            return (float) Math.toRadians(-155 + r01() * 130); // верхняя дуга аватарки
+        }
+
+        private void addItem(Decor d, int season, float angle) {
+            if (season == SPRING) {
+                d.items.add(new float[]{angle, rnd.nextInt(PETAL.length), r01() * 6.28f, 0.15f + r01() * 0.06f});
+            } else {
+                d.items.add(new float[]{angle, rnd.nextInt(LEAF.length), angle + 1.57f + (r01() - 0.5f) * 1.2f, 0.36f + r01() * 0.1f});
+            }
+        }
+
+        private Decor decorFor(long did, int season) {
+            Decor d = decor.get(did);
+            if (d == null) {
+                d = new Decor();
+                d.seed = r01() * 100f;
+                d.tilt = (r01() - 0.5f) * 0.25f;
+                d.glint = r01() * 8f;
+                decor.put(did, d);
+            }
+            if (d.season != season) {
+                d.season = season;
+                d.amt = 0.85f + r01() * 0.15f;
+                d.items.clear();
+                int n = season == SPRING ? 2 + rnd.nextInt(3) : season == AUTUMN ? 1 + rnd.nextInt(3) : 0;
+                for (int i = 0; i < n; i++) addItem(d, season, randomTopAngle());
+            }
+            return d;
         }
 
         private static float bump(float seed, int i) {
             return (float) (Math.sin(seed + i * 1.7) * 0.5 + Math.sin(seed * 2.3 + i * 3.1) * 0.5);
         }
 
-        private float[] capFor(long did) {
-            float[] c = caps.get(did);
-            if (c == null) {
-                c = new float[]{0.75f + rnd.nextFloat() * 0.25f, rnd.nextFloat() * 100f, (rnd.nextFloat() - 0.5f) * 0.25f};
-                caps.put(did, c);
-            }
-            return c;
+        private void drawPetal(Canvas c, float x, float y, float r, float rot, int color, float flip, int alpha) {
+            c.save();
+            c.translate(x, y);
+            c.rotate((float) Math.toDegrees(rot));
+            c.scale(Math.abs(flip) < 0.05f ? 0.05f : flip, 1);
+            path.reset();
+            path.moveTo(0, -r);
+            path.cubicTo(r * 0.9f, -r * 0.6f, r * 0.7f, r * 0.6f, 0, r);
+            path.cubicTo(-r * 0.7f, r * 0.6f, -r * 0.9f, -r * 0.6f, 0, -r);
+            paint.setColor(color);
+            paint.setAlpha(alpha);
+            c.drawPath(path, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setAlpha(alpha * 90 / 255);
+            rect.set(-r * 0.3f, -r * 0.7f, 0, r * 0.1f);
+            c.drawOval(rect, paint);
+            c.restore();
         }
 
-        private void drawCap(Canvas canvas, float x, float y, float r, float a, float seed, float tilt) {
+        private void drawLeaf(Canvas c, float x, float y, float r, float rot, int color, float flip, int alpha) {
+            c.save();
+            c.translate(x, y);
+            c.rotate((float) Math.toDegrees(rot));
+            c.scale(Math.abs(flip) < 0.05f ? 0.05f : flip, 1);
+            path.reset();
+            path.moveTo(0, -r);
+            path.quadTo(r * 0.25f, -r * 0.55f, r * 0.7f, -r * 0.6f);
+            path.quadTo(r * 0.5f, -r * 0.2f, r * 0.8f, r * 0.05f);
+            path.quadTo(r * 0.4f, r * 0.15f, r * 0.45f, r * 0.55f);
+            path.quadTo(r * 0.1f, r * 0.35f, 0, r * 0.7f);
+            path.quadTo(-r * 0.1f, r * 0.35f, -r * 0.45f, r * 0.55f);
+            path.quadTo(-r * 0.4f, r * 0.15f, -r * 0.8f, r * 0.05f);
+            path.quadTo(-r * 0.5f, -r * 0.2f, -r * 0.7f, -r * 0.6f);
+            path.quadTo(-r * 0.25f, -r * 0.55f, 0, -r);
+            paint.setColor(color);
+            paint.setAlpha(alpha);
+            c.drawPath(path, paint);
+            stroke.setColor(0xFF5A280A);
+            stroke.setAlpha(alpha * 140 / 255);
+            stroke.setStrokeWidth(dp(0.8f));
+            c.drawLine(0, -r * 0.8f, 0, r * 1.05f, stroke);
+            c.restore();
+        }
+
+        private void drawFlower(Canvas c, float x, float y, float r, int color) {
+            paint.setColor(color);
+            for (int k = 0; k < 5; k++) {
+                double a = k * 1.2566;
+                c.drawCircle(x + (float) Math.cos(a) * r * 0.62f, y + (float) Math.sin(a) * r * 0.62f, r * 0.55f, paint);
+            }
+            paint.setColor(0xFFFFD84A);
+            c.drawCircle(x, y, r * 0.42f, paint);
+        }
+
+        private void drawSnowCap(Canvas canvas, float x, float y, float r, float a, float seed, float tilt) {
             if (a < 0.04f) return;
             float h = r * (0.28f + 0.42f * a), w = r * (0.78f + 0.32f * a);
             int n = 9;
@@ -143,11 +327,8 @@ public class NewYear {
                 float t = i / (float) n, px = -w + 2 * w * t;
                 float arc = (float) Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2)));
                 float py = -h * arc * (0.85f + 0.25f * bump(seed, i)) - r * 0.08f;
-                if (i == 0) {
-                    path.moveTo(px, py);
-                } else {
-                    path.quadTo(px0, py0, (px0 + px) / 2, (py0 + py) / 2);
-                }
+                if (i == 0) path.moveTo(px, py);
+                else path.quadTo(px0, py0, (px0 + px) / 2, (py0 + py) / 2);
                 px0 = px;
                 py0 = py;
             }
@@ -158,10 +339,18 @@ public class NewYear {
                 path.lineTo(px, r * 0.55f - base * r * 0.55f + r * 0.22f * a + (i % 3 == 0 ? r * 0.05f * a : 0));
             }
             path.close();
-            capPaint.setShader(new LinearGradient(0, -h - r * 0.1f, 0, r * 0.6f,
-                    new int[]{0xFFFFFFFF, 0xFFF1F6FB, 0xFFBFD3E6}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP));
+            if (capShader == null) {
+                capShader = new LinearGradient(0, 0, 0, 1, new int[]{0xFFFFFFFF, 0xFFF1F6FB, 0xFFBFD3E6}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP);
+            }
+            capMatrix.reset();
+            capMatrix.setScale(1, h + r * 0.7f);
+            capMatrix.postTranslate(0, -h - r * 0.1f);
+            capShader.setLocalMatrix(capMatrix);
+            capPaint.setShader(capShader);
             canvas.drawPath(path, capPaint);
+            capPaint.setShader(null);
             if (a > 0.35f) {
+                paint.setColor(0xFFEEF4FA);
                 for (int k = 0; k < 2; k++) {
                     float dx = (-0.45f + k * 0.7f + 0.1f * bump(seed, k + 5)) * w;
                     float dl = r * (0.18f + 0.22f * a) * (0.6f + 0.4f * Math.abs(bump(seed, k + 9)));
@@ -170,10 +359,75 @@ public class NewYear {
                     path.moveTo(dx - r * 0.07f, yb - 2);
                     path.quadTo(dx - r * 0.08f, yb + dl, dx, yb + dl + r * 0.04f);
                     path.quadTo(dx + r * 0.08f, yb + dl, dx + r * 0.07f, yb - 2);
-                    canvas.drawPath(path, dripPaint);
+                    canvas.drawPath(path, paint);
                 }
             }
             canvas.restore();
+        }
+
+        private void drawWash(Canvas c, int s, int w, int h) {
+            if (washFor != s || washH != h) {
+                int rgb = WASH[s];
+                washTop = new LinearGradient(0, 0, 0, dp(230), 0x38000000 | rgb, rgb, Shader.TileMode.CLAMP);
+                washBottom = new LinearGradient(0, h - dp(120), 0, h, rgb, 0x1F000000 | rgb, Shader.TileMode.CLAMP);
+                washFor = s;
+                washH = h;
+            }
+            capPaint.setShader(washTop);
+            c.drawRect(0, 0, w, dp(230), capPaint);
+            capPaint.setShader(washBottom);
+            c.drawRect(0, h - dp(120), w, h, capPaint);
+            capPaint.setShader(null);
+        }
+
+        private void drawSun(Canvas c, int w) {
+            float cx = w - dp(30), cy = dp(40), pul = 1 + 0.06f * (float) Math.sin(time * 1.5f);
+            paint.setColor(0xFFFFD678);
+            for (int i = 4; i > 0; i--) {
+                paint.setAlpha((int) (255 * 0.05f * i));
+                c.drawCircle(cx, cy, dp(18 + i * 16) * pul, paint);
+            }
+            c.save();
+            c.translate(cx, cy);
+            c.rotate((float) Math.toDegrees(time * 0.15f));
+            stroke.setColor(0xFFFFDC8C);
+            stroke.setAlpha(46);
+            stroke.setStrokeWidth(dp(6));
+            for (int i = 0; i < 8; i++) {
+                c.rotate(45);
+                c.drawLine(dp(40), 0, dp(140), 0, stroke);
+            }
+            c.restore();
+        }
+
+        private void drawButterfly(Canvas c, int w) {
+            float[] b = butterfly;
+            b[0] += b[2];
+            b[1] += (float) Math.sin(time * 2 + b[4]) * dp(1.1f) - dp(0.1f);
+            float f = Math.abs((float) Math.sin(time * 14)), s = b[3];
+            c.save();
+            c.translate(b[0], b[1]);
+            c.rotate((float) Math.toDegrees(0.25f * Math.sin(time * 2)));
+            paint.setColor(WINGS[(int) b[5]]);
+            for (int d = -1; d <= 1; d += 2) {
+                c.save();
+                c.scale(d * (0.25f + 0.75f * f), 1);
+                c.save();
+                c.rotate(-29, s * 0.55f, -s * 0.35f);
+                rect.set(0, -s * 0.77f, s * 1.1f, s * 0.07f);
+                c.drawOval(rect, paint);
+                c.restore();
+                c.save();
+                c.rotate(23, s * 0.4f, s * 0.3f);
+                rect.set(s * 0.04f, 0, s * 0.76f, s * 0.6f);
+                c.drawOval(rect, paint);
+                c.restore();
+                c.restore();
+            }
+            paint.setColor(0xFF2B1D12);
+            c.drawRect(-dp(1), -s * 0.6f, dp(1), s * 0.6f, paint);
+            c.restore();
+            if (b[0] < -dp(40) || b[0] > w + dp(40)) butterfly = null;
         }
 
         @Override
@@ -184,21 +438,25 @@ public class NewYear {
             }
             int w = getWidth(), h = getHeight();
             if (w == 0 || h == 0) return;
-            ensureFlakes(w, h);
+            int s = season();
+            ensureAmb(s, w, h);
             time += 0.016f;
             getLocationInWindow(tmp);
 
-            // шапки на аватарках + осыпание при прокрутке
-            ArrayList<float[]> visibleCaps = null;
-            ArrayList<float[]> capRefs = null;
+            drawWash(canvas, s, w, h);
+            if (s == SUMMER) drawSun(canvas, w);
+
+            // украшения на аватарках
+            ArrayList<float[]> vis = null;      // x, y, r
+            ArrayList<Decor> visDecor = null;
             if (list != null && opt(KEY_CAPS) && list.isShown()) {
                 int off = list.computeVerticalScrollOffset();
                 float v = lastOffset == Integer.MIN_VALUE ? 0 : off - lastOffset;
                 lastOffset = off;
                 list.getLocationInWindow(tmp2);
                 float lx = tmp2[0] - tmp[0], ly = tmp2[1] - tmp[1];
-                visibleCaps = new ArrayList<>();
-                capRefs = new ArrayList<>();
+                vis = new ArrayList<>();
+                visDecor = new ArrayList<>();
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View child = list.getChildAt(i);
                     if (!(child instanceof DialogCell)) continue;
@@ -210,82 +468,183 @@ public class NewYear {
                     float x = lx + child.getX() + cell.avatarImage.getCenterX();
                     float y = ly + child.getY() + cell.avatarImage.getCenterY();
                     if (y < ly - r || y > ly + list.getHeight() + r) continue;
-                    float[] c = capFor(did);
-                    if (Math.abs(v) > AndroidUtilities.dp(1.5f) && c[0] > 0.05f) {
-                        float loss = Math.min(c[0], Math.abs(v) / AndroidUtilities.density * 0.004f);
-                        c[0] -= loss;
-                        int cnt = Math.min(14, Math.round(loss * 160));
-                        for (int k = 0; k < cnt && parts.size() < 400; k++) {
-                            double ang = rnd.nextFloat() * Math.PI;
-                            parts.add(new float[]{
-                                    x + (float) Math.cos(ang) * r * 0.75f,
-                                    y - r * 0.6f - rnd.nextFloat() * r * 0.3f,
-                                    AndroidUtilities.dp((rnd.nextFloat() - 0.5f) * 1.6f),
-                                    -v * 0.12f * rnd.nextFloat() - AndroidUtilities.dp(rnd.nextFloat() * 0.6f),
-                                    AndroidUtilities.dp(0.8f + rnd.nextFloat() * 2.2f),
-                                    1f,
-                                    rnd.nextFloat() < 0.18f ? 1 : 0});
+                    Decor d = decorFor(did, s);
+                    float sc = r / dp(23);
+                    float speed = Math.abs(v) / AndroidUtilities.density;
+
+                    if (s == WINTER) {
+                        if (speed > 1.5f && d.amt > 0.05f) {
+                            float loss = Math.min(d.amt, speed * 0.004f);
+                            d.amt -= loss;
+                            int cnt = Math.min(14, Math.round(loss * 160));
+                            for (int k = 0; k < cnt && parts.size() < 400; k++) {
+                                double ang = r01() * Math.PI;
+                                parts.add(new float[]{0, x + (float) Math.cos(ang) * r * 0.75f, y - r * 0.6f - r01() * r * 0.3f,
+                                        dp((r01() - 0.5f) * 1.6f), -v * 0.12f * r01() - dp(r01() * 0.6f), dp(0.8f + r01() * 2.2f), 1, 0, 0, 0, 0, r01() < 0.18f ? 1 : 0});
+                            }
+                        }
+                        drawSnowCap(canvas, x, y, r, d.amt, d.seed, d.tilt);
+                    } else if (s == SPRING || s == AUTUMN) {
+                        // ветер от прокрутки срывает прилипшие цветочки/листики
+                        for (int k = d.items.size() - 1; k >= 0; k--) {
+                            float[] it = d.items.get(k);
+                            float ix = x + (float) Math.cos(it[0]) * r * 0.9f, iy = y + (float) Math.sin(it[0]) * r * 0.9f;
+                            if (speed > 3f && r01() < Math.min(0.5f, speed * 0.012f)) {
+                                d.items.remove(k);
+                                float side = (float) Math.cos(it[0]) >= 0 ? 1 : -1;
+                                float gust = dp(1.5f + r01() * 2.5f) * side;
+                                if (s == SPRING) {
+                                    for (int q = 0; q < 5 && parts.size() < 400; q++) {
+                                        parts.add(new float[]{1, ix, iy, gust + dp((r01() - 0.5f) * 1.5f), v * 0.25f * r01() - dp(r01()),
+                                                r * it[3] * (0.8f + r01() * 0.4f), 1, r01() * 6, (r01() - 0.5f) * 0.25f, (int) it[1], r01() * 6, 0});
+                                    }
+                                } else {
+                                    parts.add(new float[]{3, ix, iy, gust, v * 0.25f - dp(r01()), r * it[3], 1, it[2], (r01() - 0.5f) * 0.2f, (int) it[1], r01() * 6, 0});
+                                }
+                                continue;
+                            }
+                            if (s == SPRING) {
+                                drawFlower(canvas, ix, iy, r * it[3], PETAL[(int) it[1]]);
+                            } else {
+                                drawLeaf(canvas, ix, iy, r * it[3], it[2], LEAF[(int) it[1]], 1, 255);
+                            }
+                        }
+                    } else {
+                        float g = (time + d.glint) % 6f;
+                        if (g < 0.6f) {
+                            float gx = x - r + (g / 0.6f) * 2 * r;
+                            canvas.save();
+                            path.reset();
+                            path.addCircle(x, y, r, Path.Direction.CW);
+                            canvas.clipPath(path);
+                            path.reset();
+                            path.moveTo(gx - dp(6) * sc, y - r);
+                            path.lineTo(gx + dp(4) * sc, y - r);
+                            path.lineTo(gx - dp(4) * sc, y + r);
+                            path.lineTo(gx - dp(14) * sc, y + r);
+                            path.close();
+                            paint.setColor(0x59FFF0C8);
+                            canvas.drawPath(path, paint);
+                            canvas.restore();
                         }
                     }
-                    drawCap(canvas, x, y, r, c[0], c[1], c[2]);
-                    visibleCaps.add(new float[]{x, y, r});
-                    capRefs.add(c);
+                    vis.add(new float[]{x, y, r});
+                    visDecor.add(d);
                 }
             }
 
-            // осыпающийся снег
-            float g = AndroidUtilities.dp(0.12f);
+            // осыпающиеся частицы
             for (int i = parts.size() - 1; i >= 0; i--) {
                 float[] p = parts.get(i);
-                p[3] += g;
-                p[2] *= 0.985f;
-                p[0] += p[2] + (float) Math.sin(p[1] * 0.05f / AndroidUtilities.density) * AndroidUtilities.dp(0.3f);
-                p[1] += p[3];
-                if (p[3] > 0) p[5] -= 0.006f;
-                if (p[5] <= 0 || p[1] > h + 10) {
+                if (p[0] == 0) {
+                    p[4] += dp(0.12f);
+                    p[3] *= 0.985f;
+                    p[1] += p[3];
+                    p[2] += p[4];
+                    if (p[4] > 0) p[6] -= 0.006f;
+                } else {
+                    p[4] = Math.min(p[4] + dp(0.05f), dp(p[0] == 3 ? 1.3f : 0.9f));
+                    p[3] *= 0.98f;
+                    p[1] += p[3] + (float) Math.sin(time * 2 + p[10]) * dp(p[0] == 3 ? 1.2f : 0.7f);
+                    p[2] += p[4];
+                    p[7] += p[8];
+                    if (p[4] > 0) p[6] -= 0.003f;
+                }
+                if (p[6] <= 0 || p[2] > h + dp(20)) {
                     parts.remove(i);
                     continue;
                 }
-                snowPaint.setAlpha((int) (255 * Math.max(0, p[5])));
-                canvas.drawCircle(p[0], p[1], p[6] > 0 ? p[4] * 1.6f : p[4], snowPaint);
-                if (p[6] > 0) canvas.drawCircle(p[0] + p[4], p[1] + p[4] * 0.5f, p[4] * 1.1f, snowPaint);
+                int alpha = (int) (255 * Math.max(0, Math.min(1, p[0] == 0 ? p[6] : p[6] * 1.5f)));
+                if (p[0] == 0) {
+                    paint.setColor(0xFFFFFFFF);
+                    paint.setAlpha(alpha);
+                    canvas.drawCircle(p[1], p[2], p[11] > 0 ? p[5] * 1.6f : p[5], paint);
+                    if (p[11] > 0) canvas.drawCircle(p[1] + p[5], p[2] + p[5] * 0.5f, p[5] * 1.1f, paint);
+                } else if (p[0] == 1) {
+                    drawPetal(canvas, p[1], p[2], p[5], p[7], PETAL[(int) p[9]], (float) Math.cos(time * 3 + p[10]), alpha);
+                } else {
+                    drawLeaf(canvas, p[1], p[2], p[5], p[7], LEAF[(int) p[9]], (float) Math.cos(time * 3 + p[10]), alpha);
+                }
             }
 
-            // падающий снег / метель; снежинки, попавшие на аватарку, медленно наращивают шапку
-            if (opt(KEY_SNOW) || opt(KEY_STORM)) {
-                boolean storm = opt(KEY_STORM);
+            // фоновые частицы
+            if (opt(KEY_SNOW)) {
+                boolean storm = s == WINTER && opt(KEY_STORM);
                 float cx = w / 2f, cy = h * 0.45f;
-                snowPaint.setAlpha(215);
-                for (float[] f : flakes) {
-                    if (storm) {
-                        float dx = f[0] - cx, dy = f[1] - cy;
-                        float d = Math.max(AndroidUtilities.dp(30), (float) Math.hypot(dx, dy));
-                        f[0] += -dy / d * AndroidUtilities.dp(2.2f) + AndroidUtilities.dp(1.2f) + (float) Math.sin(time + f[4]) * AndroidUtilities.dp(0.5f);
-                        f[1] += dx / d * AndroidUtilities.dp(1.3f) + f[3] * 1.6f;
-                    } else {
-                        f[0] += (float) Math.sin(f[1] * 0.02f / AndroidUtilities.density + f[4]) * AndroidUtilities.dp(0.35f);
-                        f[1] += f[3];
+                for (float[] o : amb) {
+                    switch (s) {
+                        case WINTER:
+                            if (storm) {
+                                float dx = o[0] - cx, dy = o[1] - cy;
+                                float dd = Math.max(dp(30), (float) Math.hypot(dx, dy));
+                                o[0] += -dy / dd * dp(2.2f) + dp(1.2f) + (float) Math.sin(time + o[4]) * dp(0.5f);
+                                o[1] += dx / dd * dp(1.3f) + o[3] * 1.6f;
+                            } else {
+                                o[1] += o[3];
+                                o[0] += (float) Math.sin(o[1] * 0.02f / AndroidUtilities.density + o[4]) * dp(0.35f);
+                            }
+                            paint.setColor(0xFFFFFFFF);
+                            paint.setAlpha(215);
+                            canvas.drawCircle(o[0], o[1], o[2], paint);
+                            break;
+                        case SPRING:
+                            o[1] += o[3];
+                            o[0] += (float) Math.sin(time * 1.6f + o[4]) * dp(0.8f) + dp(0.25f);
+                            o[5] += o[6];
+                            drawPetal(canvas, o[0], o[1], o[2], o[5], PETAL[(int) o[7]], (float) Math.cos(time * 2.5f + o[4]), 255);
+                            break;
+                        case SUMMER:
+                            o[1] += o[3];
+                            o[0] += (float) Math.sin(time + o[4]) * dp(0.3f);
+                            paint.setColor(0xFFFFECAA);
+                            paint.setAlpha((int) (255 * (0.35f + 0.35f * Math.sin(time * 3 + o[4]))));
+                            canvas.drawCircle(o[0], o[1], o[2], paint);
+                            break;
+                        default:
+                            o[1] += o[3];
+                            o[0] += (float) Math.sin(time * 1.3f + o[4]) * dp(1.3f) + dp(0.3f);
+                            o[5] += o[6] + (float) Math.sin(time + o[4]) * 0.02f;
+                            drawLeaf(canvas, o[0], o[1], o[2], o[5], LEAF[(int) o[7]], (float) Math.cos(time * 2 + o[4]), 255);
+                            break;
                     }
-                    if (visibleCaps != null) {
-                        for (int ci = 0; ci < visibleCaps.size(); ci++) {
-                            float[] c = visibleCaps.get(ci);
-                            if (Math.abs(f[0] - c[0]) < c[2] * 0.8f && Math.abs(f[1] - (c[1] - c[2] * 0.75f)) < AndroidUtilities.dp(3)) {
-                                float[] cap = capRefs.get(ci);
-                                cap[0] = Math.min(1f, cap[0] + 0.0045f); // нарастает медленно
-                                f[1] = -5;
-                                f[0] = rnd.nextFloat() * w;
+                    // частица упала на аватарку: снег медленно нарастает, лепесток/листик прилипает там, где упал
+                    if (vis != null && s != SUMMER) {
+                        for (int k = 0; k < vis.size(); k++) {
+                            float[] a = vis.get(k);
+                            float dx = o[0] - a[0], dy = o[1] - a[1];
+                            if (dy > -a[2] * 0.2f) continue;
+                            float dist = (float) Math.hypot(dx, dy);
+                            if (s == WINTER) {
+                                if (Math.abs(dx) < a[2] * 0.7f && Math.abs(o[1] - (a[1] - a[2] * 0.78f)) < dp(4)) {
+                                    Decor d = visDecor.get(k);
+                                    d.amt = Math.min(1f, d.amt + 0.0045f);
+                                    spawnAmb(o, s, w, h, true);
+                                    break;
+                                }
+                            } else if (dist > a[2] * 0.75f && dist < a[2] * 1.05f) {
+                                Decor d = visDecor.get(k);
+                                int max = s == SPRING ? 5 : 4;
+                                if (d.items.size() < max && r01() < (s == SPRING ? 0.35f : 0.55f)) {
+                                    addItem(d, s, (float) Math.atan2(dy, dx));
+                                    spawnAmb(o, s, w, h, true);
+                                }
                                 break;
                             }
                         }
                     }
-                    if (f[1] > h || f[0] > w + 20 || f[0] < -20) {
-                        f[1] = -5;
-                        f[0] = rnd.nextFloat() * w;
+                    if (o[1] > h + dp(15) || o[1] < -dp(20) || o[0] > w + dp(20) || o[0] < -dp(20)) {
+                        spawnAmb(o, s, w, h, true);
                     }
-                    canvas.drawCircle(f[0], f[1], f[2], snowPaint);
                 }
             }
-            snowPaint.setAlpha(255);
+            if (s == SUMMER) {
+                if (butterfly == null && r01() < 0.004f) {
+                    boolean left = r01() < 0.5f;
+                    butterfly = new float[]{left ? -dp(20) : w + dp(20), dp(120) + r01() * Math.max(1, h - dp(240)), dp(left ? 1.2f : -1.2f), dp(9), r01() * 6, rnd.nextInt(WINGS.length)};
+                }
+                if (butterfly != null) drawButterfly(canvas, w);
+            }
+            paint.setAlpha(255);
             if (isShown()) {
                 postInvalidateOnAnimation();
             }

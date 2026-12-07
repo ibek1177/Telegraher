@@ -5684,10 +5684,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } catch (Throwable ignore) {}
             actionBar.post(this::positionGhostButton);
 
-            // ghost: снежинка — зимний режим (снег, метель, шапки снега на аватарках)
+            // ghost: «Времена года» — значок текущего сезона рядом с призраком
             ghostTreeButton = new ImageView(context);
             ghostTreeButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            ghostTreeButton.setImageResource(R.drawable.ghost_tree);
+            ghostTreeButton.setImageResource(com.ibek.ghost.NewYear.icon(com.ibek.ghost.NewYear.season()));
             android.graphics.drawable.GradientDrawable treeBg = new android.graphics.drawable.GradientDrawable();
             treeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             ghostTreeButton.setBackground(treeBg);
@@ -5749,21 +5749,40 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ghostCornerButton.setAlpha(on ? 1f : 0.55f);
         if (ghostTreeButton != null) {
             boolean ny = com.ibek.ghost.NewYear.on();
+            int season = com.ibek.ghost.NewYear.season();
+            ghostTreeButton.setImageResource(com.ibek.ghost.NewYear.icon(season));
             android.graphics.drawable.Drawable tbg = ghostTreeButton.getBackground();
             if (tbg instanceof android.graphics.drawable.GradientDrawable) {
-                ((android.graphics.drawable.GradientDrawable) tbg).setColor(ny ? 0xFF4A90C8 : 0x55808080);
+                ((android.graphics.drawable.GradientDrawable) tbg).setColor(ny ? com.ibek.ghost.NewYear.buttonColor(season) : 0x55808080);
             }
             ghostTreeButton.setColorFilter(0xFFFFFFFF);
             ghostTreeButton.setAlpha(ny ? 1f : 0.55f);
         }
     }
 
-    /** ghost: долгое нажатие на снежинку — какие эффекты включить */
+    /** ghost: долгое нажатие на значок сезона — выбор сезона и эффектов */
     private void showNewYearOptions() {
         Context ctx = getParentActivity();
         if (ctx == null) return;
         android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        // сезон: авто по календарю или вручную
+        int[] seasonNames = {R.string.GhostSeasonAuto, R.string.GhostSeasonWinter, R.string.GhostSeasonSpring, R.string.GhostSeasonSummer, R.string.GhostSeasonAutumn};
+        final org.telegram.ui.Cells.RadioColorCell[] radios = new org.telegram.ui.Cells.RadioColorCell[seasonNames.length];
+        for (int i = 0; i < seasonNames.length; i++) {
+            final int mode = i - 1;
+            org.telegram.ui.Cells.RadioColorCell rc = new org.telegram.ui.Cells.RadioColorCell(ctx);
+            rc.setPadding(dp(4), 0, dp(4), 0);
+            rc.setCheckColor(Theme.getColor(Theme.key_radioBackground), Theme.getColor(Theme.key_dialogRadioBackgroundChecked));
+            rc.setTextAndValue(getString(seasonNames[i]), com.ibek.ghost.NewYear.seasonMode() == mode);
+            rc.setOnClickListener(v -> {
+                com.ibek.ghost.NewYear.setSeasonMode(mode);
+                for (int k = 0; k < radios.length; k++) radios[k].setChecked(k == mode + 1, true);
+                updateGhostCornerButton();
+            });
+            radios[i] = rc;
+            box.addView(rc);
+        }
         String[] keys = {com.ibek.ghost.NewYear.KEY_SNOW, com.ibek.ghost.NewYear.KEY_STORM, com.ibek.ghost.NewYear.KEY_CAPS};
         int[] names = {R.string.GhostNySnow, R.string.GhostNyStorm, R.string.GhostNyCaps};
         for (int i = 0; i < keys.length; i++) {
