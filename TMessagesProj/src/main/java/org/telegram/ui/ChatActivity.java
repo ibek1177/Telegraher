@@ -8989,6 +8989,9 @@ public class ChatActivity extends BaseFragment implements
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         Timer.finish(t);
 
+        if (fragmentView instanceof ViewGroup && chatMode == 0) {
+            com.ibek.ghost.NewYear.attach((ViewGroup) fragmentView, null, null); // ghost: снег в чате
+        }
         return fragmentView;
     }
 

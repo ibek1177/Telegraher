@@ -17,6 +17,8 @@ public class Extras {
     public static final String HIDE_CONTACTS_TAB = "hide_contacts_tab";
     public static final String HIDE_CALLS_TAB = "hide_calls_tab";
     public static final String HIDE_STAR_BALANCE = "hide_star_balance";
+    public static final String HIDE_ADS = "hide_sponsored";
+    public static final String SAVE_SECRET_MEDIA = "save_view_once";
 
     // общая лента аккаунтов
     public static final String UNIFIED_INBOX = "unified_inbox";

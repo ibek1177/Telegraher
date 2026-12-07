@@ -37,6 +37,16 @@ public class HideButtonsActivity extends BaseFragment {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
 
+        TextCheckCell ads = new TextCheckCell(context);
+        ads.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        ads.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostHideAds), LocaleController.getString(R.string.GhostHideAdsInfo),
+                Extras.get(Extras.HIDE_ADS, true), true, true);
+        ads.setOnClickListener(v -> {
+            boolean val = !Extras.get(Extras.HIDE_ADS, true);
+            Extras.set(Extras.HIDE_ADS, val);
+            ads.setChecked(val);
+        });
+        list.addView(ads);
         add(context, list, Extras.HIDE_STORIES, R.string.GhostHideStoriesBar, R.string.GhostHideStoriesBarInfo, true);
         add(context, list, Extras.HIDE_PREMIUM, R.string.GhostHidePremium, R.string.GhostHidePremiumInfo, true);
         add(context, list, Extras.HIDE_GIFTS, R.string.GhostHideGifts, R.string.GhostHideGiftsInfo, true);

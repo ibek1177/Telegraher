@@ -544,6 +544,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public long forwardOriginalChannel;
     private int initialDialogsType;
     private ImageView ghostCornerButton;
+    private ImageView ghostTreeButton;
 
     private boolean checkingImportDialog;
 
@@ -5682,6 +5683,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             } catch (Throwable ignore) {}
             actionBar.post(this::positionGhostButton);
+
+            // ghost: ёлочка — новогодний режим (снег, гирлянда, шапки снега на аватарках)
+            ghostTreeButton = new ImageView(context);
+            ghostTreeButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            ghostTreeButton.setImageResource(R.drawable.ghost_tree);
+            android.graphics.drawable.GradientDrawable treeBg = new android.graphics.drawable.GradientDrawable();
+            treeBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ghostTreeButton.setBackground(treeBg);
+            ghostTreeButton.setPadding(dp(7), dp(7), dp(7), dp(7));
+            ghostTreeButton.setOnClickListener(v -> {
+                com.ibek.ghost.NewYear.setOn(!com.ibek.ghost.NewYear.on());
+                updateGhostCornerButton();
+            });
+            ghostTreeButton.setOnLongClickListener(v -> {
+                showNewYearOptions();
+                return true;
+            });
+            actionBar.addView(ghostTreeButton, LayoutHelper.createFrame(34, 34, Gravity.TOP | Gravity.LEFT));
+            updateGhostCornerButton();
+            if (fragmentView instanceof ViewGroup && viewPages != null && viewPages.length > 0 && viewPages[0] != null) {
+                com.ibek.ghost.NewYear.attach((ViewGroup) fragmentView, viewPages[0].listView, actionBar);
+            }
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
@@ -5704,6 +5727,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ghostCornerButton.setVisibility(x < 0 ? android.view.View.GONE : android.view.View.VISIBLE);
             ghostCornerButton.setTranslationX(x);
             ghostCornerButton.setTranslationY(y);
+            if (ghostTreeButton != null) {
+                float tx = x - dp(40);
+                ghostTreeButton.setVisibility(tx < 0 ? android.view.View.GONE : android.view.View.VISIBLE);
+                ghostTreeButton.setTranslationX(tx);
+                ghostTreeButton.setTranslationY(y);
+            }
         } catch (Throwable ignore) {}
     }
 
@@ -5718,6 +5747,42 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         ghostCornerButton.setColorFilter(0xFFFFFFFF);
         ghostCornerButton.setAlpha(on ? 1f : 0.55f);
+        if (ghostTreeButton != null) {
+            boolean ny = com.ibek.ghost.NewYear.on();
+            android.graphics.drawable.Drawable tbg = ghostTreeButton.getBackground();
+            if (tbg instanceof android.graphics.drawable.GradientDrawable) {
+                ((android.graphics.drawable.GradientDrawable) tbg).setColor(ny ? 0xFF1F8A4C : 0x55808080);
+            }
+            ghostTreeButton.setColorFilter(0xFFFFFFFF);
+            ghostTreeButton.setAlpha(ny ? 1f : 0.55f);
+        }
+    }
+
+    /** ghost: долгое нажатие на ёлочку — какие эффекты включить */
+    private void showNewYearOptions() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        String[] keys = {com.ibek.ghost.NewYear.KEY_SNOW, com.ibek.ghost.NewYear.KEY_STORM, com.ibek.ghost.NewYear.KEY_GARLAND, com.ibek.ghost.NewYear.KEY_CAPS};
+        int[] names = {R.string.GhostNySnow, R.string.GhostNyStorm, R.string.GhostNyGarland, R.string.GhostNyCaps};
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            org.telegram.ui.Cells.TextCheckCell c = new org.telegram.ui.Cells.TextCheckCell(ctx);
+            c.setTextAndCheck(getString(names[i]), com.ibek.ghost.NewYear.opt(key), i < keys.length - 1);
+            c.setOnClickListener(v -> {
+                boolean val = !com.ibek.ghost.NewYear.opt(key);
+                com.ibek.ghost.Extras.set(key, val);
+                c.setChecked(val);
+                com.ibek.ghost.NewYear.refreshAll();
+            });
+            box.addView(c);
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        b.setTitle(getString(R.string.GhostNyTitle));
+        b.setView(box);
+        b.setPositiveButton(getString(R.string.OK), null);
+        showDialog(b.create());
     }
 
     private void setStoriesOvercroll(ViewPage viewPage, float storiesOverscroll) {

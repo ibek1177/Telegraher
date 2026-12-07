@@ -104,6 +104,17 @@ public class GhostSettingsActivity extends BaseFragment {
         });
         list.addView(hdCell);
 
+        TextCheckCell secretCell = new TextCheckCell(context);
+        secretCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        secretCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostSaveSecret), LocaleController.getString(R.string.GhostSaveSecretInfo),
+                Extras.get(Extras.SAVE_SECRET_MEDIA, true), true, true);
+        secretCell.setOnClickListener(v -> {
+            boolean val = !Extras.get(Extras.SAVE_SECRET_MEDIA, true);
+            Extras.set(Extras.SAVE_SECRET_MEDIA, val);
+            secretCell.setChecked(val);
+        });
+        list.addView(secretCell);
+
         addTool(context, list, R.string.GhostAutoReply, R.drawable.msg_bot, true, () -> presentFragment(new AutoReplyActivity()));
         addTool(context, list, R.string.GhostProfileHistory, R.drawable.msg_contacts_time, true, () -> presentFragment(new ProfileHistoryActivity()));
         addTool(context, list, R.string.GhostInbox, R.drawable.msg_list, true, () -> presentFragment(new UnifiedInboxActivity()));

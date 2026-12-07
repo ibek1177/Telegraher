@@ -1704,6 +1704,16 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         secretDeleteTimer.invalidate();
         isVisible = true;
 
+        // ghost: одноразовые фото/видео сразу сохраняются в галерею (их можно открыть потом сколько угодно)
+        if (com.ibek.ghost.Extras.get(com.ibek.ghost.Extras.SAVE_SECRET_MEDIA, true) && !messageObject.isOut()) {
+            final MessageObject autoSaveFor = messageObject;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isVisible && currentMessageObject == autoSaveFor) {
+                    saveCurrentMedia(autoSaveFor.isPhoto() || isImageDocument(autoSaveFor));
+                }
+            }, 1500);
+        }
+
         final Window window = parentActivity.getWindow();
         wasLightNavigationBar = AndroidUtilities.getLightNavigationBar(window);
         AndroidUtilities.setLightNavigationBar(parentActivity, false);
