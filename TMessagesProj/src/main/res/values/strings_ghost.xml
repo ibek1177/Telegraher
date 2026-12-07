@@ -278,4 +278,23 @@
     <string name="GhostSeasonSpring">Весна</string>
     <string name="GhostSeasonSummer">Лето</string>
     <string name="GhostSeasonAutumn">Осень</string>
+    <string name="GhostWeather">Погода</string>
+    <string name="GhostWeatherShow">Погода в шапке</string>
+    <string name="GhostWeatherShowInfo">Значок и температура рядом с названием. Нажми на погоду — подробности</string>
+    <string name="GhostWeatherPlace">Место для погоды</string>
+    <string name="GhostWeatherByGeo">По геолокации телефона</string>
+    <string name="GhostWeatherPickCity">Выбрать город</string>
+    <string name="GhostWeatherCityHint">Например, Ташкент</string>
+    <string name="GhostWeatherNotFound">Город не найден, попробуй написать иначе</string>
+    <string name="GhostWeatherNoData">Погода ещё не загружена. Разреши геолокацию или выбери город.</string>
+    <string name="GhostWeatherRefresh">Обновить</string>
+    <string name="GhostWeatherToday">Сегодня от %1$s до %2$s</string>
+    <string name="GhostWeatherClear">Ясно</string>
+    <string name="GhostWeatherPartly">Переменная облачность</string>
+    <string name="GhostWeatherCloudy">Пасмурно</string>
+    <string name="GhostWeatherFog">Туман</string>
+    <string name="GhostWeatherDrizzle">Морось</string>
+    <string name="GhostWeatherRain">Дождь</string>
+    <string name="GhostWeatherSnow">Снег</string>
+    <string name="GhostWeatherStorm">Гроза</string>
 </resources>

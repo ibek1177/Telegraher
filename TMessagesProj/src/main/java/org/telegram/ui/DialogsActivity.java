@@ -545,6 +545,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int initialDialogsType;
     private ImageView ghostCornerButton;
     private ImageView ghostTreeButton;
+    private com.ibek.ghost.Weather.WeatherView ghostWeatherView;
 
     private boolean checkingImportDialog;
 
@@ -5702,6 +5703,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             });
             actionBar.addView(ghostTreeButton, LayoutHelper.createFrame(34, 34, Gravity.TOP | Gravity.LEFT));
             updateGhostCornerButton();
+            // ghost: погода сразу после названия
+            ghostWeatherView = new com.ibek.ghost.Weather.WeatherView(context);
+            ghostWeatherView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_actionBarDefaultSelector), 2));
+            ghostWeatherView.setOnClickListener(v -> com.ibek.ghost.Weather.showInfo(this, ghostWeatherView));
+            ghostWeatherView.setVisibility(com.ibek.ghost.Weather.on() ? View.VISIBLE : View.GONE);
+            actionBar.addView(ghostWeatherView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+            actionBar.getViewTreeObserver().addOnPreDrawListener(() -> {
+                positionWeather();
+                return true;
+            });
+            com.ibek.ghost.Weather.refresh(false, d -> {
+                if (ghostWeatherView != null) ghostWeatherView.bind(d);
+            });
             if (fragmentView instanceof ViewGroup && viewPages != null && viewPages.length > 0 && viewPages[0] != null) {
                 com.ibek.ghost.NewYear.attach((ViewGroup) fragmentView, viewPages[0].listView, actionBar);
             }
@@ -5734,6 +5748,43 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 ghostTreeButton.setTranslationY(y);
             }
         } catch (Throwable ignore) {}
+    }
+
+    private final int[] weatherLoc1 = new int[2], weatherLoc2 = new int[2];
+
+    /** ghost: ставим погоду ровно за концом названия (и за эмодзи-статусом, если он есть) */
+    private void positionWeather() {
+        if (ghostWeatherView == null || actionBar == null) return;
+        try {
+            if (!com.ibek.ghost.Weather.on()) {
+                if (ghostWeatherView.getVisibility() != View.GONE) ghostWeatherView.setVisibility(View.GONE);
+                return;
+            }
+            org.telegram.ui.ActionBar.SimpleTextView title = actionBar.getTitleTextView();
+            boolean hide = title == null || !title.isShown() || title.getAlpha() < 0.3f || actionBar.isActionModeShowed() || searchIsShowed
+                    || title.getText() == null || title.getText().length() == 0;
+            if (!hide) {
+                title.getLocationInWindow(weatherLoc1);
+                actionBar.getLocationInWindow(weatherLoc2);
+                float end = weatherLoc1[0] - weatherLoc2[0] + title.getTextStartX() + title.getTextWidth();
+                android.graphics.drawable.Drawable rd = title.getRightDrawable();
+                if (rd instanceof AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable && ((AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable) rd).getDrawable() != null) {
+                    end += dp(30);
+                }
+                float x = end + dp(2);
+                float y = weatherLoc1[1] - weatherLoc2[1] + (title.getHeight() - ghostWeatherView.getMeasuredHeight()) / 2f;
+                float limit = actionBar.getWidth();
+                if (ghostTreeButton != null && ghostTreeButton.getVisibility() == View.VISIBLE) limit = ghostTreeButton.getTranslationX();
+                else if (ghostCornerButton != null && ghostCornerButton.getVisibility() == View.VISIBLE) limit = ghostCornerButton.getTranslationX();
+                hide = x + ghostWeatherView.getMeasuredWidth() > limit - dp(2);
+                if (ghostWeatherView.getTranslationX() != x) ghostWeatherView.setTranslationX(x);
+                if (ghostWeatherView.getTranslationY() != y) ghostWeatherView.setTranslationY(y);
+                ghostWeatherView.setAlpha(title.getAlpha());
+            }
+            int vis = hide ? View.INVISIBLE : View.VISIBLE;
+            if (ghostWeatherView.getVisibility() != vis) ghostWeatherView.setVisibility(vis);
+        } catch (Throwable ignore) {
+        }
     }
 
     private void updateGhostCornerButton() {
@@ -7187,6 +7238,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (ghostWeatherView != null) {
+            ghostWeatherView.bind(com.ibek.ghost.Weather.cached());
+            com.ibek.ghost.Weather.refresh(false, d -> {
+                if (ghostWeatherView != null) ghostWeatherView.bind(d);
+            });
+        }
         // обновляем название в шапке — вдруг поменяли в настройках призрака
         try {
             if (actionBar != null && statusDrawable != null && initialDialogsType == 0 && folderId == 0 && communityId == 0 && !onlySelect && TextUtils.isEmpty(searchString)) {

@@ -115,6 +115,19 @@ public class GhostSettingsActivity extends BaseFragment {
         });
         list.addView(secretCell);
 
+        TextCheckCell weatherCell = new TextCheckCell(context);
+        weatherCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        weatherCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostWeatherShow), LocaleController.getString(R.string.GhostWeatherShowInfo),
+                Weather.on(), true, true);
+        weatherCell.setOnClickListener(v -> {
+            boolean val = !Weather.on();
+            Extras.set(Weather.KEY_ON, val);
+            weatherCell.setChecked(val);
+            if (val) Weather.refresh(true, null);
+        });
+        list.addView(weatherCell);
+        addTool(context, list, R.string.GhostWeatherPlace, R.drawable.msg_location, true, () -> Weather.choosePlace(this, null));
+
         addTool(context, list, R.string.GhostAutoReply, R.drawable.msg_bot, true, () -> presentFragment(new AutoReplyActivity()));
         addTool(context, list, R.string.GhostProfileHistory, R.drawable.msg_contacts_time, true, () -> presentFragment(new ProfileHistoryActivity()));
         addTool(context, list, R.string.GhostInbox, R.drawable.msg_list, true, () -> presentFragment(new UnifiedInboxActivity()));
