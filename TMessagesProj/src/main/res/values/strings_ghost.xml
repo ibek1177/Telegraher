@@ -205,7 +205,6 @@
     <string name="GhostInboxEmpty">Чаты загружаются… Если пусто — открой каждый аккаунт хотя бы раз.</string>
     <string name="GhostInboxUnread">непрочитанных чатов: %1$d</string>
     <string name="GhostInboxAccounts">Аккаунты в ленте</string>
-    <string name="GhostInboxColorTap">Долгое нажатие — сменить цвет</string>
     <string name="GhostInboxColor">Цвет аккаунта</string>
     <string name="GhostInboxColorNames">Зелёный,Синий,Оранжевый,Фиолетовый,Красный,Голубой,Жёлтый,Серый</string>
     <!-- 2.23: автоответчик -->
@@ -256,4 +255,14 @@
     <string name="GhostAutoReplyChatMenu">В список автоответчика</string>
     <string name="GhostAutoReplyAdded">Добавлен в список автоответчика</string>
     <string name="GhostAutoReplyRemoved">Убран из списка автоответчика</string>
+    <string name="GhostInboxOff">Не показывать</string>
+    <string name="GhostInboxShowAccount">Показывать этот аккаунт</string>
+    <string name="GhostInboxPrivate">Личные</string>
+    <string name="GhostInboxBots">Боты</string>
+    <string name="GhostInboxGroups">Группы</string>
+    <string name="GhostInboxChannels">Каналы</string>
+    <string name="GhostInboxMuted">Чаты без звука</string>
+    <string name="GhostInboxRead">Прочитанные чаты</string>
+    <string name="GhostInboxArchived">Архив</string>
+    <string name="GhostInboxOnlyUnreadShort">только непрочитанные</string>
 </resources>

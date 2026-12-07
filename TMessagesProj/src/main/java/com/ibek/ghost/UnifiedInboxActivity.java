@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -61,6 +62,33 @@ public class UnifiedInboxActivity extends BaseFragment implements NotificationCe
 
     public static boolean included(int account) {
         return Extras.get("inbox_acc_" + account, true);
+    }
+
+    public static final String T_PRIVATE = "private", T_BOTS = "bots", T_GROUPS = "groups", T_CHANNELS = "channels",
+            T_MUTED = "muted", T_READ = "read", T_ARCHIVED = "archived";
+
+    /** Что показывать из этого аккаунта. По умолчанию всё, кроме архива */
+    public static boolean shows(int account, String type) {
+        return Extras.get("inbox_t_" + account + "_" + type, !T_ARCHIVED.equals(type));
+    }
+
+    private static boolean passes(int account, MessagesController mc, TLRPC.Dialog d) {
+        long did = d.id;
+        if (DialogObject.isUserDialog(did) || DialogObject.isEncryptedDialog(did)) {
+            TLRPC.User u = DialogObject.isUserDialog(did) ? mc.getUser(did) : null;
+            if (u != null && u.bot) {
+                if (!shows(account, T_BOTS)) return false;
+            } else if (!shows(account, T_PRIVATE)) {
+                return false;
+            }
+        } else {
+            TLRPC.Chat chat = mc.getChat(-did);
+            boolean channel = ChatObject.isChannel(chat) && !chat.megagroup;
+            if (!shows(account, channel ? T_CHANNELS : T_GROUPS)) return false;
+        }
+        if (!shows(account, T_MUTED) && mc.isDialogMuted(did, 0)) return false;
+        if (!shows(account, T_READ) && d.unread_count <= 0 && !d.unread_mark) return false;
+        return true;
     }
 
     public static int color(int account) {
@@ -125,10 +153,14 @@ public class UnifiedInboxActivity extends BaseFragment implements NotificationCe
             if (!included(a)) continue;
             MessagesController mc = MessagesController.getInstance(a);
             ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(mc.getDialogs(0));
+            if (shows(a, T_ARCHIVED)) {
+                dialogs.addAll(mc.getDialogs(1));
+            }
             for (TLRPC.Dialog d : dialogs) {
                 if (d == null || d instanceof TLRPC.TL_dialogFolder || DialogObject.isFolderDialogId(d.id)) continue;
                 if (HiddenChats.isHidden(a, d.id)) continue;
                 if (d.id == UserConfig.getInstance(a).getClientUserId()) continue;
+                if (!passes(a, mc, d)) continue;
                 Item it = new Item();
                 it.account = a;
                 it.dialog = d;
@@ -216,39 +248,113 @@ public class UnifiedInboxActivity extends BaseFragment implements NotificationCe
         }, 150);
     }
 
+    private String accountName(int a) {
+        TLRPC.User u = UserConfig.getInstance(a).getCurrentUser();
+        return u != null ? UserObject.getUserName(u) : ("#" + (a + 1));
+    }
+
+    private String accountSummary(int a) {
+        if (!included(a)) {
+            return LocaleController.getString(R.string.GhostInboxOff);
+        }
+        String[] keys = {T_PRIVATE, T_BOTS, T_GROUPS, T_CHANNELS};
+        int[] names = {R.string.GhostInboxPrivate, R.string.GhostInboxBots, R.string.GhostInboxGroups, R.string.GhostInboxChannels};
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < keys.length; i++) {
+            if (shows(a, keys[i])) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(LocaleController.getString(names[i]));
+            }
+        }
+        if (!shows(a, T_READ)) sb.append(" · ").append(LocaleController.getString(R.string.GhostInboxOnlyUnreadShort));
+        return sb.length() == 0 ? "—" : sb.toString();
+    }
+
+    /** Список аккаунтов: нажатие — что показывать из этого аккаунта */
     private void showSettings() {
         Context ctx = getParentActivity();
         if (ctx == null) return;
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
+        final AlertDialog[] dlg = new AlertDialog[1];
         for (int a : accounts) {
             final int acc = a;
-            TLRPC.User u = UserConfig.getInstance(a).getCurrentUser();
-            String name = u != null ? UserObject.getUserName(u) : ("#" + (a + 1));
-            TextCheckCell c = new TextCheckCell(ctx);
-            c.setTextAndValueAndCheck(name, LocaleController.getString(R.string.GhostInboxColorTap), included(a), true, true);
+            org.telegram.ui.Cells.TextDetailCell c = new org.telegram.ui.Cells.TextDetailCell(ctx);
+            c.setTextAndValue(accountName(a), accountSummary(a), true);
+            c.setBackground(Theme.getSelectorDrawable(false));
             c.setOnClickListener(v -> {
-                boolean val = !included(acc);
-                Extras.set("inbox_acc_" + acc, val);
-                c.setChecked(val);
-            });
-            c.setOnLongClickListener(v -> {
-                pickColor(acc);
-                return true;
+                if (dlg[0] != null) dlg[0].dismiss();
+                showAccountSettings(acc);
             });
             View dot = new View(ctx);
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
             g.setColor(color(a));
             dot.setBackground(g);
-            c.addView(dot, LayoutHelper.createFrame(10, 10, android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
+            c.addView(dot, LayoutHelper.createFrame(10, 10, android.view.Gravity.LEFT | android.view.Gravity.TOP, 7, 20, 0, 0));
             box.addView(c);
         }
         AlertDialog.Builder b = new AlertDialog.Builder(ctx);
         b.setTitle(LocaleController.getString(R.string.GhostInboxAccounts));
         b.setView(box);
         b.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> reload());
-        showDialog(b.create());
+        dlg[0] = b.create();
+        showDialog(dlg[0]);
+    }
+
+    private void showAccountSettings(int acc) {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        final ArrayList<TextCheckCell> typeCells = new ArrayList<>();
+
+        TextCheckCell master = new TextCheckCell(ctx);
+        master.setTextAndCheck(LocaleController.getString(R.string.GhostInboxShowAccount), included(acc), true);
+        master.setOnClickListener(v -> {
+            boolean val = !included(acc);
+            Extras.set("inbox_acc_" + acc, val);
+            master.setChecked(val);
+            for (TextCheckCell t : typeCells) t.setEnabled(val, null);
+        });
+        box.addView(master);
+
+        String[] keys = {T_PRIVATE, T_BOTS, T_GROUPS, T_CHANNELS, T_MUTED, T_READ, T_ARCHIVED};
+        int[] names = {R.string.GhostInboxPrivate, R.string.GhostInboxBots, R.string.GhostInboxGroups, R.string.GhostInboxChannels,
+                R.string.GhostInboxMuted, R.string.GhostInboxRead, R.string.GhostInboxArchived};
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            TextCheckCell t = new TextCheckCell(ctx);
+            t.setTextAndCheck(LocaleController.getString(names[i]), shows(acc, key), i == 3 || i == keys.length - 1);
+            t.setOnClickListener(v -> {
+                if (!included(acc)) return;
+                boolean val = !shows(acc, key);
+                Extras.set("inbox_t_" + acc + "_" + key, val);
+                t.setChecked(val);
+            });
+            t.setEnabled(included(acc), null);
+            typeCells.add(t);
+            box.addView(t);
+        }
+
+        org.telegram.ui.Cells.TextCell colorCell = new org.telegram.ui.Cells.TextCell(ctx);
+        colorCell.setTextAndIcon(LocaleController.getString(R.string.GhostInboxColor), R.drawable.msg_colors, false);
+        colorCell.setBackground(Theme.getSelectorDrawable(false));
+        box.addView(colorCell);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        b.setTitle(accountName(acc));
+        b.setView(box);
+        b.setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
+            reload();
+            showSettings();
+        });
+        AlertDialog dialog = b.create();
+        colorCell.setOnClickListener(v -> {
+            dialog.dismiss();
+            pickColor(acc);
+        });
+        showDialog(dialog);
     }
 
     private void pickColor(int account) {
@@ -264,6 +370,7 @@ public class UnifiedInboxActivity extends BaseFragment implements NotificationCe
         b.setItems(items, (d, which) -> {
             Extras.setInt("inbox_color_" + account, DEFAULT_COLORS[which]);
             if (adapter != null) adapter.notifyDataSetChanged();
+            showAccountSettings(account);
         });
         showDialog(b.create());
     }
