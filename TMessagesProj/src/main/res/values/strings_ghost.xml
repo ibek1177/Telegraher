@@ -325,8 +325,12 @@
     <string name="GhostAiOpenAutoReply">Настройки автоответчика</string>
     <string name="GhostAiStyleInfo">Стиль ИИ берёт из твоих сообщений на телефоне. Он не обещает встреч и денег от твоего имени, а на сообщения со стоп-словами не отвечает — придёт обычное уведомление. Черновик ответа: в чате ⋮ → «Ответ ИИ».</string>
     <string name="GhostAutoReplyNever">Никогда не отвечать</string>
-    <string name="GhostAutoReplyNeverInfo">Этим людям автоответчик и ИИ не отвечают ни при каких настройках. Добавить или убрать: в чате ⋮ → «Не отвечать этому человеку».</string>
+    <string name="GhostAutoReplyNeverInfo">Этим людям автоответчик и ИИ не отвечают ни при каких настройках. Добавить: в чате ⋮ → «Не отвечать этому человеку» или кнопкой «Добавить» — номер телефона или @юзернейм.</string>
     <string name="GhostAutoReplyNeverMenu">Не отвечать этому человеку</string>
     <string name="GhostAutoReplyNeverAdded">Автоответчик и ИИ ему больше не ответят</string>
     <string name="GhostAutoReplyNeverRemoved">Снова отвечаем по обычным правилам</string>
+    <string name="GhostAutoReplyNeverAdd">Добавить</string>
+    <string name="GhostAutoReplyNeverHint">+998 90 123 45 67 или @username, можно несколько через запятую</string>
+    <string name="GhostAutoReplySkipNew">Не отвечать новым</string>
+    <string name="GhostAutoReplySkipNewInfo">Молчать, если ты этому человеку ещё ни разу не писал</string>
 </resources>

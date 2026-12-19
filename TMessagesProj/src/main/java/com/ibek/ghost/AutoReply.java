@@ -231,6 +231,84 @@ public class AutoReply {
         return n;
     }
 
+    /** ручной список «никогда не отвечать»: номера телефонов и @юзернеймы */
+    public static ArrayList<String> neverRules() {
+        ArrayList<String> out = new ArrayList<>();
+        for (String s : prefs().getString("never_rules", "").split("\n")) {
+            s = s.trim();
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    public static void setNeverRules(ArrayList<String> rules) {
+        prefs().edit().putString("never_rules", TextUtils.join("\n", rules)).apply();
+    }
+
+    private static String digits(String s) {
+        return s == null ? "" : s.replaceAll("[^0-9]", "");
+    }
+
+    /** подходит ли человек под номер или юзернейм из ручного списка */
+    public static boolean matchesNeverRule(TLRPC.User u) {
+        if (u == null) return false;
+        String phone = digits(u.phone);
+        for (String r : neverRules()) {
+            if (r.startsWith("@") || !r.matches(".*[0-9].*")) {
+                String name = r.startsWith("@") ? r.substring(1) : r;
+                if (name.isEmpty()) continue;
+                if (name.equalsIgnoreCase(u.username)) return true;
+                if (u.usernames != null) {
+                    for (TLRPC.TL_username un : u.usernames) {
+                        if (un != null && name.equalsIgnoreCase(un.username)) return true;
+                    }
+                }
+            } else {
+                String d = digits(r);
+                if (d.length() >= 7 && phone.length() >= 7) {
+                    // сравниваем последние 9 цифр, чтобы +998 / 998 / 8 не мешали
+                    String a = d.length() > 9 ? d.substring(d.length() - 9) : d;
+                    String b = phone.length() > 9 ? phone.substring(phone.length() - 9) : phone;
+                    if (a.equals(b)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean skipNew() {
+        return prefs().getBoolean("skip_new", false);
+    }
+
+    public static void setSkipNew(boolean v) {
+        prefs().edit().putBoolean("skip_new", v).apply();
+    }
+
+    /** писал ли я когда-нибудь этому человеку (по локальной базе) */
+    private static boolean iWroteBefore(int account, long did) {
+        final boolean[] res = {true}; // если база не ответила — не считаем человека новым
+        org.telegram.messenger.MessagesStorage st = org.telegram.messenger.MessagesStorage.getInstance(account);
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        st.getStorageQueue().postRunnable(() -> {
+            org.telegram.SQLite.SQLiteCursor c = null;
+            try {
+                c = st.getDatabase().queryFinalized("SELECT 1 FROM messages_v2 WHERE uid = " + did + " AND out = 1 LIMIT 1");
+                res[0] = c.next();
+            } catch (Throwable t) {
+                FileLog.e(t);
+                res[0] = true; // при ошибке не блокируем
+            } finally {
+                if (c != null) c.dispose();
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignore) {
+        }
+        return res[0];
+    }
+
     public static int listSize() {
         int n = 0;
         for (int a = 0; a < 32; a++) {
@@ -370,8 +448,11 @@ public class AutoReply {
                 if (u == null || u.bot || u.self || UserObject.isReplyUser(u) || u.id == 777000 || UserObject.isDeleted(u)) {
                     continue;
                 }
-                if (isNever(account, did)) {
+                if (isNever(account, did) || matchesNeverRule(u)) {
                     continue; // этому человеку не отвечаем никогда — ни шаблонами, ни ИИ
+                }
+                if (skipNew() && !iWroteBefore(account, did)) {
+                    continue; // новый человек, с которым ещё не переписывался
                 }
                 int aud = audience();
                 boolean listed = inList(account, did);

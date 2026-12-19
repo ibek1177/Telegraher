@@ -184,7 +184,16 @@ public class AutoReplyActivity extends BaseFragment {
             showDialog(b.create());
         });
         value(R.string.GhostAutoReplyList, String.valueOf(AutoReply.listSize()), true, v -> showListDialog());
-        value(R.string.GhostAutoReplyNever, String.valueOf(AutoReply.neverSize()), true, v -> showNeverDialog());
+        value(R.string.GhostAutoReplyNever, String.valueOf(AutoReply.neverSize() + AutoReply.neverRules().size()), true, v -> showNeverDialog());
+        TextCheckCell skipNew = new TextCheckCell(ctx);
+        skipNew.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        skipNew.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostAutoReplySkipNew), LocaleController.getString(R.string.GhostAutoReplySkipNewInfo),
+                AutoReply.skipNew(), true, true);
+        skipNew.setOnClickListener(v -> {
+            AutoReply.setSkipNew(!AutoReply.skipNew());
+            skipNew.setChecked(AutoReply.skipNew());
+        });
+        list.addView(skipNew);
         value(R.string.GhostAutoReplyCooldown, cooldownText(), true, v -> {
             final int[] hours = {0, 1, 3, 6, 12, 24, 48};
             CharSequence[] names = new CharSequence[hours.length];
@@ -403,15 +412,42 @@ public class AutoReplyActivity extends BaseFragment {
                 sb.append("• ").append(u != null ? UserObject.getUserName(u) : String.valueOf(did)).append('\n');
             }
         }
+        for (String r : AutoReply.neverRules()) {
+            sb.append("• ").append(r).append('\n');
+        }
         sb.append('\n').append(LocaleController.getString(R.string.GhostAutoReplyNeverInfo));
         b.setMessage(sb.toString());
-        b.setPositiveButton(LocaleController.getString(R.string.OK), null);
-        if (AutoReply.neverSize() > 0) {
+        b.setPositiveButton(LocaleController.getString(R.string.GhostAutoReplyNeverAdd), (d, w) -> askNeverRule());
+        if (AutoReply.neverSize() > 0 || !AutoReply.neverRules().isEmpty()) {
             b.setNeutralButton(LocaleController.getString(R.string.GhostAutoReplyListClear), (d, w) -> {
                 AutoReply.clearNever();
+                AutoReply.setNeverRules(new ArrayList<>());
                 rebuild();
             });
         }
+        showDialog(b.create());
+    }
+
+    private void askNeverRule() {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(4), AndroidUtilities.dp(24), 0);
+        EditTextBoldCursor et = field("", LocaleController.getString(R.string.GhostAutoReplyNeverHint), true);
+        box.addView(et, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        b.setTitle(LocaleController.getString(R.string.GhostAutoReplyNeverAdd));
+        b.setView(box);
+        b.setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+            ArrayList<String> rules = AutoReply.neverRules();
+            String text = et.getText() == null ? "" : et.getText().toString();
+            for (String line : text.split("[\\n,;]")) {
+                line = line.trim();
+                if (!line.isEmpty() && !rules.contains(line)) rules.add(line);
+            }
+            AutoReply.setNeverRules(rules);
+            rebuild();
+        });
+        b.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         showDialog(b.create());
     }
 
