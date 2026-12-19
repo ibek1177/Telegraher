@@ -189,7 +189,52 @@ public class Updater {
         long publishedAt;
     }
 
+    /**
+     * Сначала API GitHub; если он не ответил (лимит 60 запросов в час на один IP — у мобильных
+     * операторов IP общий, — или API недоступен), берём тег последнего релиза из редиректа страницы github.com.
+     */
     private static Release fetchLatest() throws Exception {
+        Release r = null;
+        try {
+            r = fetchLatestApi();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return r != null ? r : fetchLatestRedirect();
+    }
+
+    private static Release fetchLatestRedirect() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/" + REPO + "/releases/latest").openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", "Telegraher-Ghost");
+        try {
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            if (code < 300 || code >= 400 || loc == null || !loc.contains("/releases/tag/")) {
+                return null;
+            }
+            String tag = loc.substring(loc.lastIndexOf('/') + 1).trim();
+            if (tag.isEmpty()) {
+                return null;
+            }
+            Release rel = new Release();
+            rel.tag = tag;
+            String version = tag.startsWith("graher_") ? tag.substring(7) : tag;
+            rel.name = version;
+            rel.pageUrl = loc.startsWith("http") ? loc : "https://github.com" + loc;
+            rel.apkUrl = "https://github.com/" + REPO + "/releases/download/" + tag + "/Telegraher." + version + ".apk";
+            rel.notes = "";
+            // даты здесь нет: последний релиз с другим тегом считаем новее текущей сборки
+            rel.publishedAt = Long.MAX_VALUE / 2;
+            return rel;
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static Release fetchLatestApi() throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
