@@ -37,7 +37,7 @@ public class AiAssistant {
 
     public static final String DEFAULT_MODEL = "openai/gpt-oss-120b";
     /** у бесплатного Groq лимит считается на каждую модель отдельно — при лимите/недоступности идём по списку */
-    private static final String[] MODELS = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"};
+    private static final String[] MODELS = {"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"};
     public static final String MARKER = " 🤖";
     public static final String DEFAULT_STOP = "срочно, позвони, перезвони, деньги, займи, переведи, карта, пароль, код";
 
@@ -266,6 +266,106 @@ public class AiAssistant {
         return f > t;
     }
 
+    /** Сухие цифры о том, как ты пишешь — модель им следует лучше, чем словам «пиши как он» */
+    static class Style {
+        int count;
+        float emojiRate, lowerStart, endsDot, avgLen, multiLine;
+    }
+
+    private static boolean hasEmoji(String t) {
+        for (int i = 0; i < t.length(); ) {
+            int cp = t.codePointAt(i);
+            if (cp >= 0x1F300 && cp <= 0x1FAFF || cp >= 0x2600 && cp <= 0x27BF || cp == 0x2764) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
+    }
+
+    private static String stripEmoji(String t) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); ) {
+            int cp = t.codePointAt(i);
+            boolean emoji = cp >= 0x1F300 && cp <= 0x1FAFF || cp >= 0x2600 && cp <= 0x27BF || cp == 0x2764 || cp == 0xFE0F || cp == 0x200D
+                    || cp >= 0x1F1E6 && cp <= 0x1F1FF;
+            if (!emoji) sb.appendCodePoint(cp);
+            i += Character.charCount(cp);
+        }
+        return sb.toString().replaceAll("[ \\t]{2,}", " ").replaceAll(" +([,.!?])", "$1").trim();
+    }
+
+    private static Style style(ArrayList<String> mine) {
+        Style st = new Style();
+        int e = 0, low = 0, letters = 0, dot = 0, len = 0, ml = 0;
+        for (String t : mine) {
+            if (t == null || t.isEmpty()) continue;
+            st.count++;
+            if (hasEmoji(t)) e++;
+            char first = 0;
+            for (int i = 0; i < t.length(); i++) {
+                char c = t.charAt(i);
+                if (Character.isLetter(c)) { first = c; break; }
+            }
+            if (first != 0) {
+                letters++;
+                if (Character.isLowerCase(first)) low++;
+            }
+            if (t.endsWith(".")) dot++;
+            if (t.contains("\n")) ml++;
+            len += t.length();
+        }
+        if (st.count > 0) {
+            st.emojiRate = e / (float) st.count;
+            st.endsDot = dot / (float) st.count;
+            st.avgLen = len / (float) st.count;
+            st.multiLine = ml / (float) st.count;
+        }
+        st.lowerStart = letters > 0 ? low / (float) letters : 0;
+        return st;
+    }
+
+    /** подгоняем ответ под твои привычки — то, что модели плохо удаётся сами */
+    private static String applyStyle(String text, Style st) {
+        if (st == null || st.count < 8 || TextUtils.isEmpty(text)) return text;
+        if (st.emojiRate < 0.12f) text = stripEmoji(text);
+        if (st.endsDot < 0.25f && text.endsWith(".") && !text.endsWith("...")) text = text.substring(0, text.length() - 1);
+        if (st.lowerStart > 0.6f && text.length() > 1 && Character.isUpperCase(text.charAt(0))
+                && (text.length() < 2 || !Character.isUpperCase(text.charAt(1)))) {
+            text = Character.toLowerCase(text.charAt(0)) + text.substring(1);
+        }
+        if (st.multiLine < 0.1f) text = text.replace('\n', ' ').replaceAll(" {2,}", " ");
+        // ты пишешь коротко, а модель разошлась — оставляем первые фразы
+        if (st.avgLen < 45 && text.length() > Math.max(90, st.avgLen * 3)) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.+?[.!?])(\\s|$)").matcher(text);
+            if (m.find() && m.group(1).length() >= 8) text = m.group(1);
+        }
+        return text.trim();
+    }
+
+    /** переписка как настоящий диалог: собеседник — user, ты — assistant (модель продолжает «твою» роль) */
+    private static ArrayList<String[]> dialogTurns(int account, long dialogId, boolean group) {
+        ArrayList<TLRPC.Message> last = query(account, String.format(Locale.US,
+                "SELECT data FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT 40", dialogId));
+        Collections.reverse(last);
+        MessagesController mc = MessagesController.getInstance(account);
+        ArrayList<String[]> turns = new ArrayList<>();
+        for (TLRPC.Message m : last) {
+            String t = textOf(m);
+            if (t.isEmpty()) continue;
+            if (t.length() > 600) t = t.substring(0, 600) + "…";
+            String role = m.out ? "assistant" : "user";
+            if (group && !m.out && m.from_id != null && m.from_id.user_id != 0) {
+                TLRPC.User u = mc.getUser(m.from_id.user_id);
+                if (u != null) t = UserObject.getFirstName(u) + ": " + t;
+            }
+            if (!turns.isEmpty() && turns.get(turns.size() - 1)[0].equals(role)) {
+                turns.get(turns.size() - 1)[1] += "\n" + t;
+            } else {
+                turns.add(new String[]{role, t});
+            }
+        }
+        return turns;
+    }
+
     private static String buildSystem(String myName, String partnerName, ArrayList<String> samples, boolean formal, boolean group) {
         StringBuilder sb = new StringBuilder();
         sb.append("Ты отвечаешь в Telegram вместо человека по имени ").append(myName)
@@ -274,7 +374,10 @@ public class AiAssistant {
                 .append("заглавные буквы или их отсутствие, знаки препинания, смайлики, обращение на «ты» или «вы».\n")
                 .append("Правила:\n")
                 .append("- Ответь одним сообщением, обычно коротким, как он.\n")
-                .append("- Отвечай на последнее сообщение собеседника по смыслу разговора.\n")
+                .append("- Сначала прочитай ВСЮ переписку: о чём речь, что уже обсудили, что обещали, какой тон. Отвечай в контексте разговора, а не только на последнюю фразу. Не повторяй то, что уже было сказано.\n")
+                .append("- Если собеседник написал несколько сообщений подряд — ответь на всё по сути, одним сообщением.\n")
+                .append("- Эмодзи ставь только если он сам их обычно ставит; по умолчанию — без эмодзи.\n")
+                .append("- Никаких дежурных фраз ассистента («Конечно!», «Отличный вопрос», «Чем могу помочь»), никакой услужливости — обычный человек в мессенджере.\n")
                 .append("- Не выдумывай факты о его жизни. Если не знаешь ответа — уклончиво: «позже отвечу», «гляну и напишу».\n")
                 .append("- Не обещай встреч, денег, переводов, сроков и не соглашайся на договорённости от его имени.\n")
                 .append("- Не пиши, что ты ИИ или бот, и не объясняй ничего — выведи только текст сообщения, без кавычек.\n")
@@ -401,21 +504,32 @@ public class AiAssistant {
                     TLRPC.Chat ch = mc.getChat(-dialogId);
                     partner = ch != null ? "участники чата «" + ch.title + "»" : "Собеседник";
                 }
-                String chat = transcript(account, dialogId, dialogId > 0 ? partner : "Собеседник");
+                ArrayList<String[]> turns = dialogTurns(account, dialogId, dialogId < 0);
                 ArrayList<String> samples = styleSamples(account, dialogId);
                 // примеры с матом в обучение стиля не берём
                 for (int i = samples.size() - 1; i >= 0; i--) {
                     if (hasMat(samples.get(i))) samples.remove(i);
                 }
                 boolean formal = formalHere(account, dialogId);
+                final Style st = style(samples);
                 JSONObject req = new JSONObject();
                 req.put("model", MODELS[0]);
-                req.put("temperature", 0.8);
+                req.put("temperature", 0.6);
                 req.put("max_tokens", 1200);
                 JSONArray msgs = new JSONArray();
-                msgs.put(new JSONObject().put("role", "system").put("content", buildSystem(myName, partner, samples, formal, dialogId < 0)));
-                msgs.put(new JSONObject().put("role", "user").put("content",
-                        "Переписка (последние сообщения):\n" + chat + "\nНапиши следующее сообщение от «Я»."));
+                String sys = buildSystem(myName, partner, samples, formal, dialogId < 0);
+                if (st.count >= 8) {
+                    sys += String.format(Locale.US, "\nЕго привычки в цифрах (соблюдай): средняя длина сообщения ~%d символов; эмодзи в %d%% сообщений; "
+                                    + "с маленькой буквы — %d%%; точка в конце — %d%%.\n",
+                            Math.round(st.avgLen), Math.round(st.emojiRate * 100), Math.round(st.lowerStart * 100), Math.round(st.endsDot * 100));
+                }
+                msgs.put(new JSONObject().put("role", "system").put("content", sys));
+                for (String[] tr : turns) {
+                    msgs.put(new JSONObject().put("role", tr[0]).put("content", tr[1]));
+                }
+                if (turns.isEmpty() || !"user".equals(turns.get(turns.size() - 1)[0])) {
+                    msgs.put(new JSONObject().put("role", "user").put("content", "(продолжи разговор — напиши следующее сообщение от себя)"));
+                }
                 req.put("messages", msgs);
                 JSONObject resp = postWithFallback(req);
                 text = cleanAnswer(resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
@@ -434,6 +548,7 @@ public class AiAssistant {
                 if (text.length() > 1 && (text.startsWith("\"") && text.endsWith("\"") || text.startsWith("«") && text.endsWith("»"))) {
                     text = text.substring(1, text.length() - 1).trim();
                 }
+                text = applyStyle(text, st);
                 if (text.isEmpty()) error = "empty";
             } catch (Throwable t) {
                 FileLog.e(t);
