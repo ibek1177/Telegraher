@@ -217,16 +217,29 @@ public class AiAssistant {
         return sb.toString();
     }
 
-    private static final java.util.regex.Pattern MAT = java.util.regex.Pattern.compile(
-            "(?iuU)(\\bх[уy][йияеёю]|п[иi][з3]д|\\b[её]б[аaиуеёл]|(за|вы|по|у|на|отъ|подъ|долбо|раз)[её]б|бл[яa]д|\\bбля|\\bсук[аиу]\\b|мудак|мудил|пид[оа]р|г[ао]ндон|залуп|шлюх|\\bхер[ня]|fuck|shit|bitch)");
+    private static final String MAT_RE = "(?iu)(\\bх[уy][йияеёю]|п[иi][з3]д|\\b[её]б[аaиуеёл]|(за|вы|по|у|на|отъ|подъ|долбо|раз)[её]б|бл[яa]д|\\bбля|\\bсук[аиу]\\b|мудак|мудил|пид[оа]р|г[ао]ндон|залуп|шлюх|\\bхер[ня]|fuck|shit|bitch)";
+    private static java.util.regex.Pattern MAT;
+
+    /** шаблон мата; если движок регулярок телефона что-то не понял — фильтр просто выключается, без вылета */
+    private static java.util.regex.Pattern mat() {
+        if (MAT == null) {
+            try {
+                MAT = java.util.regex.Pattern.compile(MAT_RE);
+            } catch (Throwable t) {
+                FileLog.e(t);
+                MAT = java.util.regex.Pattern.compile("(?iu)(п[иi][з3]д|бл[яa]д|мудак|пид[оа]р|fuck)");
+            }
+        }
+        return MAT;
+    }
 
     /** есть ли мат или грубость в тексте */
     public static boolean hasMat(String text) {
-        return !TextUtils.isEmpty(text) && MAT.matcher(text).find();
+        return !TextUtils.isEmpty(text) && mat().matcher(text).find();
     }
 
     private static String maskMat(String text) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?iuU)\\S*(" + MAT.pattern().substring(6) + ")\\S*").matcher(text);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?iu)\\S*(" + mat().pattern().substring(5) + ")\\S*").matcher(text);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             String w = m.group();
@@ -240,8 +253,8 @@ public class AiAssistant {
     private static boolean formalHere(int account, long dialogId) {
         ArrayList<TLRPC.Message> mine = query(account, String.format(Locale.US,
                 "SELECT data FROM messages_v2 WHERE uid = %d AND out = 1 ORDER BY date DESC LIMIT 80", dialogId));
-        java.util.regex.Pattern vy = java.util.regex.Pattern.compile("(?iuU)\\b(вы|вас|вам|вами|ваш\\w*)\\b|(?iu)\\b(siz|sizga|sizni|sizning)\\b");
-        java.util.regex.Pattern ty = java.util.regex.Pattern.compile("(?iuU)\\b(ты|тебя|тебе|тобой|твой|твоя|твоё|твои)\\b|(?iu)\\b(sen|senga|seni|sening)\\b");
+        java.util.regex.Pattern vy = java.util.regex.Pattern.compile("(?iu)\\b(вы|вас|вам|вами|ваш\\w*)\\b|(?iu)\\b(siz|sizga|sizni|sizning)\\b");
+        java.util.regex.Pattern ty = java.util.regex.Pattern.compile("(?iu)\\b(ты|тебя|тебе|тобой|твой|твоя|твоё|твои)\\b|(?iu)\\b(sen|senga|seni|sening)\\b");
         int f = 0, t = 0;
         for (TLRPC.Message m : mine) {
             if (m.message == null) continue;
