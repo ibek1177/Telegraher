@@ -261,6 +261,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 super.dispatchDraw(canvas);
                 return;
             }
+            if (com.ibek.ghost.Glass.active && this != sheetContainer) {
+                // ghost: «Стиль iOS · стекло» — общий фон под всеми экранами
+                com.ibek.ghost.Glass.drawBackground(canvas, this);
+            }
 
             final int color = drawerLayoutContainer != null ?
                 drawerLayoutContainer.getInternalNavbarPaint().getColor() :

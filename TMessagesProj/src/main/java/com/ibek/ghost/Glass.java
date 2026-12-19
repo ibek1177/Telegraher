@@ -113,6 +113,14 @@ public class Glass {
             c.put(Theme.key_chats_date, 0x99FFFFFF);
             c.put(Theme.key_chats_pinnedOverlay, 0x0FFFFFFF);
             c.put(Theme.key_chats_tabletSelectedOverlay, 0x1AFFFFFF);
+            // везде: страницы прозрачные (под ними фон стекла), блоки и шапки — тёмное полупрозрачное стекло.
+            // цвета тёмные, чтобы проверки «светлая/тёмная подложка» не переключали иконки на тёмные
+            c.put(Theme.key_windowBackgroundGray, 0x00101420);
+            c.put(Theme.key_windowBackgroundWhite, 0x40182030);
+            c.put(Theme.key_actionBarDefault, 0x4D101420);
+            c.put(Theme.key_chat_messagePanelBackground, 0x59101420);
+            c.put(Theme.key_chat_topPanelBackground, 0x59101420);
+            c.put(Theme.key_actionBarDefaultSubmenuBackground, 0xE6182030);
             colors = c;
         }
         return colors;
