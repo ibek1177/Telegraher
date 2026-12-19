@@ -431,7 +431,12 @@ public class AutoReply {
         org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> handle(account, copy, appOnScreen));
     }
 
+    private static void log(String s) {
+        if (org.telegram.messenger.BuildVars.LOGS_ENABLED) FileLog.d("ghost autoreply: " + s);
+    }
+
     private static synchronized void handle(int account, ArrayList<MessageObject> messages, boolean appOnScreen) {
+        log("acc=" + account + " msgs=" + messages.size() + " onScreen=" + appOnScreen + " mode=" + mode() + " ai=" + AiAssistant.autoReplyAi());
         try {
             if (onlyOffline() && appOnScreen) {
                 return; // ты сейчас в приложении
@@ -502,7 +507,9 @@ public class AutoReply {
                     done.add(did);
                     prefs().edit().putLong(key, System.currentTimeMillis()).apply();
                     final long fdid = did;
+                    log("ask ai for " + did);
                     AiAssistant.generate(account, did, (aiText, error) -> {
+                        log("ai result for " + fdid + ": " + (error != null ? "error " + error : "ok"));
                         if (TextUtils.isEmpty(aiText)) {
                             return;
                         }
@@ -518,6 +525,7 @@ public class AutoReply {
                 }
                 done.add(did);
                 prefs().edit().putLong(key, System.currentTimeMillis()).apply();
+                log("send template to " + did);
                 final String ftext = text;
                 final long fdid2 = did;
                 AndroidUtilities.runOnUIThread(() -> AccountInstance.getInstance(account).getSendMessagesHelper()
