@@ -2712,7 +2712,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         super(args);
 
         iBlur3SourceColor = new BlurredBackgroundSourceColor();
-        iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        iBlur3SourceColor.setColor(com.ibek.ghost.Glass.active ? 0x00000000 : getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
             iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
@@ -2721,6 +2721,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 public void renderNodeCalculateHash(IBlur3Hash hash) {
                     hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
                     hash.add(SharedConfig.chatBlurEnabled());
+                    hash.add(com.ibek.ghost.Glass.active);
 
                     if (SharedConfig.chatBlurEnabled()) {
                         TopicsFragment topicsFragment = null;
@@ -2740,7 +2741,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     final int width = fragmentView.getMeasuredWidth();
                     final int height = fragmentView.getMeasuredHeight();
 
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    if (com.ibek.ghost.Glass.active) {
+                        com.ibek.ghost.Glass.drawBackground(canvas, fragmentView);
+                    } else {
+                        canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    }
                     if (SharedConfig.chatBlurEnabled()) {
                         TopicsFragment topicsFragment = null;
                         if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.getFragment() instanceof TopicsFragment) {
@@ -2769,6 +2774,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 public void renderNodeCalculateHash(IBlur3Hash hash) {
                     hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
                     hash.add(SharedConfig.chatBlurEnabled());
+                    hash.add(com.ibek.ghost.Glass.active);
 
                     if (SharedConfig.chatBlurEnabled()) {
                         TopicsFragment topicsFragment = null;
@@ -2788,7 +2794,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     final int width = fragmentView.getMeasuredWidth();
                     final int height = fragmentView.getMeasuredHeight();
 
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    if (com.ibek.ghost.Glass.active) {
+                        com.ibek.ghost.Glass.drawBackground(canvas, fragmentView);
+                    } else {
+                        canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    }
                     if (SharedConfig.chatBlurEnabled()) {
                         TopicsFragment topicsFragment = null;
                         if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.getFragment() instanceof TopicsFragment) {
@@ -12331,7 +12341,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 floatingButtonStories.updateColors();
             }
 
-            iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            iBlur3SourceColor.setColor(com.ibek.ghost.Glass.active ? 0x00000000 : getThemedColor(Theme.key_windowBackgroundWhite));
             if (topPanelLayout != null) {
                 topPanelLayout.updateColors();
             }

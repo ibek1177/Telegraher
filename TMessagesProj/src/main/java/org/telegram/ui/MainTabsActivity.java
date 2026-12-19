@@ -141,7 +141,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     final int width = fragmentView.getMeasuredWidth();
                     final int height = fragmentView.getMeasuredHeight();
 
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    if (com.ibek.ghost.Glass.active) {
+                        com.ibek.ghost.Glass.drawBackground(canvas, fragmentView);
+                    } else {
+                        canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    }
 
                     for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
                         final FragmentState state = fragmentsArr.valueAt(a);
@@ -340,7 +344,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         selectTab(viewPager.getCurrentPosition(), false);
 
-        iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        iBlur3SourceColor.setColor(com.ibek.ghost.Glass.active ? 0x00000000 : getThemedColor(Theme.key_windowBackgroundWhite));
 
         final ViewPositionWatcher viewPositionWatcher = new ViewPositionWatcher(contentView);
 
