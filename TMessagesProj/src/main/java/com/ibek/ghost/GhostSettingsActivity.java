@@ -152,6 +152,7 @@ public class GhostSettingsActivity extends BaseFragment {
         });
         list.addView(decorCell);
 
+        addTool(context, list, R.string.GhostAi, R.drawable.ghost_ai_sparkle, true, () -> presentFragment(new AiSettingsActivity()));
         addTool(context, list, R.string.GhostAutoReply, R.drawable.msg_bot, true, () -> presentFragment(new AutoReplyActivity()));
         addTool(context, list, R.string.GhostProfileHistory, R.drawable.msg_contacts_time, true, () -> presentFragment(new ProfileHistoryActivity()));
         addTool(context, list, R.string.GhostInbox, R.drawable.msg_list, true, () -> presentFragment(new UnifiedInboxActivity()));

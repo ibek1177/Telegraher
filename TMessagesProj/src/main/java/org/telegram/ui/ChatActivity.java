@@ -4069,6 +4069,24 @@ public class ChatActivity extends BaseFragment implements
                     jumpToDate(1);
                 } else if (id == 957) {
                     presentFragment(new com.ibek.ghost.DeletedJournalActivity(dialog_id));
+                } else if (id == 959) {
+                    // ghost: ИИ пишет черновик ответа в твоём стиле — ты правишь и отправляешь сам
+                    if (!com.ibek.ghost.AiAssistant.hasKey()) {
+                        presentFragment(new com.ibek.ghost.AiSettingsActivity());
+                        return;
+                    }
+                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.GhostAiThinking)).show();
+                    com.ibek.ghost.AiAssistant.generate(currentAccount, dialog_id, (text, error) -> {
+                        if (getParentActivity() == null) return;
+                        if (error != null) {
+                            BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.getString(R.string.GhostAiError) + ": " + error).show();
+                            return;
+                        }
+                        if (chatActivityEnterView != null) {
+                            chatActivityEnterView.setFieldText(text);
+                            chatActivityEnterView.openKeyboard();
+                        }
+                    });
                 } else if (id == 958) {
                     // ghost: этот чат в список автоответчика (исключения или «только выбранные»)
                     com.ibek.ghost.AutoReply.toggleList(currentAccount, dialog_id);
@@ -4540,6 +4558,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.addSubItem(955, R.drawable.msg_calendar2, LocaleController.getString(R.string.GhostJumpCalendar));
             headerItem.addSubItem(956, R.drawable.msg_go_up, LocaleController.getString(R.string.GhostJumpFirst));
             headerItem.addSubItem(957, R.drawable.msg_delete, LocaleController.getString(R.string.GhostDeletedJournal));
+            headerItem.addSubItem(959, R.drawable.ghost_ai_sparkle, LocaleController.getString(R.string.GhostAiSuggest));
             if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot && DialogObject.isUserDialog(dialog_id)) {
                 headerItem.addSubItem(958, R.drawable.msg_bot, LocaleController.getString(R.string.GhostAutoReplyChatMenu));
             }

@@ -344,6 +344,24 @@ public class AutoReply {
                 if (System.currentTimeMillis() - last < Math.max(cd, 60_000L)) {
                     continue;
                 }
+                if (AiAssistant.autoReplyAi() && AiAssistant.hasKey()) {
+                    // ИИ отвечает в твоём стиле; на стоп-слова молчит — придёт обычное уведомление
+                    if (AiAssistant.hasStopWord(m.messageOwner.message)) {
+                        continue;
+                    }
+                    done.add(did);
+                    prefs().edit().putLong(key, System.currentTimeMillis()).apply();
+                    final long fdid = did;
+                    AiAssistant.generate(account, did, (aiText, error) -> {
+                        if (TextUtils.isEmpty(aiText)) {
+                            return;
+                        }
+                        String out = AiAssistant.marker() ? aiText + AiAssistant.MARKER : aiText;
+                        AccountInstance.getInstance(account).getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(out, fdid));
+                        addLog(account, fdid, "🤖 " + aiText);
+                    });
+                    continue;
+                }
                 String text = pickText(m.messageOwner.message);
                 if (TextUtils.isEmpty(text)) {
                     continue;
