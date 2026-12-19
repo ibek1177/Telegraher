@@ -126,6 +126,7 @@ public class Updater {
                 rel = fetchLatest();
             } catch (Exception e) {
                 FileLog.e(e);
+                lastError = (lastError != null ? lastError + ", " : "") + e.getClass().getSimpleName();
             }
             final Release release = rel;
             AndroidUtilities.runOnUIThread(() -> {
@@ -136,7 +137,8 @@ public class Updater {
                 }
                 if (release == null) {
                     if (manual) {
-                        Toast.makeText(activity, LocaleController.getString(R.string.GhostUpdateError), Toast.LENGTH_SHORT).show();
+                        String why = lastError;
+                        Toast.makeText(activity, LocaleController.getString(R.string.GhostUpdateError) + (why != null ? "\n(" + why + ")" : ""), Toast.LENGTH_LONG).show();
                     }
                     return;
                 }
@@ -193,12 +195,16 @@ public class Updater {
      * Сначала API GitHub; если он не ответил (лимит 60 запросов в час на один IP — у мобильных
      * операторов IP общий, — или API недоступен), берём тег последнего релиза из редиректа страницы github.com.
      */
+    private static volatile String lastError;
+
     private static Release fetchLatest() throws Exception {
+        lastError = null;
         Release r = null;
         try {
             r = fetchLatestApi();
         } catch (Exception e) {
             FileLog.e(e);
+            lastError = "API " + e.getClass().getSimpleName();
         }
         return r != null ? r : fetchLatestRedirect();
     }
@@ -213,6 +219,7 @@ public class Updater {
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             if (code < 300 || code >= 400 || loc == null || !loc.contains("/releases/tag/")) {
+                lastError = (lastError != null ? lastError + ", " : "") + "github " + code;
                 return null;
             }
             String tag = loc.substring(loc.lastIndexOf('/') + 1).trim();
@@ -241,7 +248,9 @@ public class Updater {
         c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("User-Agent", "Telegraher-Ghost");
         try {
-            if (c.getResponseCode() != 200) {
+            int code = c.getResponseCode();
+            if (code != 200) {
+                lastError = "API " + code;
                 return null;
             }
             StringBuilder sb = new StringBuilder();
