@@ -324,4 +324,9 @@
     <string name="GhostAiAutoInfo">Вместо готовых ответов автоответчик пишет сам, как ты. Расписание и «кому» — в настройках автоответчика</string>
     <string name="GhostAiOpenAutoReply">Настройки автоответчика</string>
     <string name="GhostAiStyleInfo">Стиль ИИ берёт из твоих сообщений на телефоне. Он не обещает встреч и денег от твоего имени, а на сообщения со стоп-словами не отвечает — придёт обычное уведомление. Черновик ответа: в чате ⋮ → «Ответ ИИ».</string>
+    <string name="GhostAutoReplyNever">Никогда не отвечать</string>
+    <string name="GhostAutoReplyNeverInfo">Этим людям автоответчик и ИИ не отвечают ни при каких настройках. Добавить или убрать: в чате ⋮ → «Не отвечать этому человеку».</string>
+    <string name="GhostAutoReplyNeverMenu">Не отвечать этому человеку</string>
+    <string name="GhostAutoReplyNeverAdded">Автоответчик и ИИ ему больше не ответят</string>
+    <string name="GhostAutoReplyNeverRemoved">Снова отвечаем по обычным правилам</string>
 </resources>

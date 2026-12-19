@@ -184,6 +184,7 @@ public class AutoReplyActivity extends BaseFragment {
             showDialog(b.create());
         });
         value(R.string.GhostAutoReplyList, String.valueOf(AutoReply.listSize()), true, v -> showListDialog());
+        value(R.string.GhostAutoReplyNever, String.valueOf(AutoReply.neverSize()), true, v -> showNeverDialog());
         value(R.string.GhostAutoReplyCooldown, cooldownText(), true, v -> {
             final int[] hours = {0, 1, 3, 6, 12, 24, 48};
             CharSequence[] names = new CharSequence[hours.length];
@@ -385,6 +386,29 @@ public class AutoReplyActivity extends BaseFragment {
         if (AutoReply.listSize() > 0) {
             b.setNeutralButton(LocaleController.getString(R.string.GhostAutoReplyListClear), (d, w) -> {
                 AutoReply.clearList();
+                rebuild();
+            });
+        }
+        showDialog(b.create());
+    }
+
+    private void showNeverDialog() {
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx);
+        b.setTitle(LocaleController.getString(R.string.GhostAutoReplyNever));
+        StringBuilder sb = new StringBuilder();
+        for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) continue;
+            for (long did : AutoReply.never(a)) {
+                TLRPC.User u = MessagesController.getInstance(a).getUser(did);
+                sb.append("• ").append(u != null ? UserObject.getUserName(u) : String.valueOf(did)).append('\n');
+            }
+        }
+        sb.append('\n').append(LocaleController.getString(R.string.GhostAutoReplyNeverInfo));
+        b.setMessage(sb.toString());
+        b.setPositiveButton(LocaleController.getString(R.string.OK), null);
+        if (AutoReply.neverSize() > 0) {
+            b.setNeutralButton(LocaleController.getString(R.string.GhostAutoReplyListClear), (d, w) -> {
+                AutoReply.clearNever();
                 rebuild();
             });
         }

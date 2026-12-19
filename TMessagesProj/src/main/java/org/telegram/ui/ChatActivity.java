@@ -4087,6 +4087,12 @@ public class ChatActivity extends BaseFragment implements
                             chatActivityEnterView.openKeyboard();
                         }
                     });
+                } else if (id == 960) {
+                    // ghost: автоответчик и ИИ этому человеку не отвечают никогда
+                    com.ibek.ghost.AutoReply.toggleNever(currentAccount, dialog_id);
+                    boolean nv = com.ibek.ghost.AutoReply.isNever(currentAccount, dialog_id);
+                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check,
+                            LocaleController.getString(nv ? R.string.GhostAutoReplyNeverAdded : R.string.GhostAutoReplyNeverRemoved)).show();
                 } else if (id == 958) {
                     // ghost: этот чат в список автоответчика (исключения или «только выбранные»)
                     com.ibek.ghost.AutoReply.toggleList(currentAccount, dialog_id);
@@ -4561,6 +4567,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.addSubItem(959, R.drawable.ghost_ai_sparkle, LocaleController.getString(R.string.GhostAiSuggest));
             if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot && DialogObject.isUserDialog(dialog_id)) {
                 headerItem.addSubItem(958, R.drawable.msg_bot, LocaleController.getString(R.string.GhostAutoReplyChatMenu));
+                headerItem.addSubItem(960, R.drawable.msg_block, LocaleController.getString(R.string.GhostAutoReplyNeverMenu));
             }
             if (!DialogObject.isEncryptedDialog(dialog_id)) {
                 headerItem.addSubItem(954, R.drawable.msg_download, LocaleController.getString(R.string.GhostExportMenu));

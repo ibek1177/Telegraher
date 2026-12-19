@@ -192,6 +192,45 @@ public class AutoReply {
         e.apply();
     }
 
+    // ---------- «никогда не отвечать» — отдельно от списка режима «кому» ----------
+
+    private static String neverKey(int account) {
+        return "never_" + account;
+    }
+
+    public static HashSet<Long> never(int account) {
+        HashSet<Long> out = new HashSet<>();
+        for (String s : prefs().getString(neverKey(account), "").split(",")) {
+            try {
+                if (!s.isEmpty()) out.add(Long.parseLong(s));
+            } catch (Throwable ignore) {
+            }
+        }
+        return out;
+    }
+
+    public static boolean isNever(int account, long did) {
+        return never(account).contains(did);
+    }
+
+    public static void toggleNever(int account, long did) {
+        HashSet<Long> set = never(account);
+        if (!set.remove(did)) set.add(did);
+        prefs().edit().putString(neverKey(account), TextUtils.join(",", set)).apply();
+    }
+
+    public static void clearNever() {
+        SharedPreferences.Editor e = prefs().edit();
+        for (int a = 0; a < 32; a++) e.remove(neverKey(a));
+        e.apply();
+    }
+
+    public static int neverSize() {
+        int n = 0;
+        for (int a = 0; a < 32; a++) n += never(a).size();
+        return n;
+    }
+
     public static int listSize() {
         int n = 0;
         for (int a = 0; a < 32; a++) {
@@ -330,6 +369,9 @@ public class AutoReply {
                 TLRPC.User u = mc.getUser(did);
                 if (u == null || u.bot || u.self || UserObject.isReplyUser(u) || u.id == 777000 || UserObject.isDeleted(u)) {
                     continue;
+                }
+                if (isNever(account, did)) {
+                    continue; // этому человеку не отвечаем никогда — ни шаблонами, ни ИИ
                 }
                 int aud = audience();
                 boolean listed = inList(account, did);
