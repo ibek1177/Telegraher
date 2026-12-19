@@ -333,4 +333,12 @@
     <string name="GhostAutoReplyNeverHint">+998 90 123 45 67 или @username, можно несколько через запятую</string>
     <string name="GhostAutoReplySkipNew">Не отвечать новым</string>
     <string name="GhostAutoReplySkipNewInfo">Молчать, если ты этому человеку ещё ни разу не писал</string>
+    <string name="GhostGlass">Стиль iOS · стекло</string>
+    <string name="GhostGlassInfo">Стеклянные карточки чатов и прозрачные пузырьки сообщений на цветном фоне. Лучше смотрится с тёмной темой</string>
+    <string name="GhostGlassBg">Фон стекла</string>
+    <string name="GhostGlassBgBlobs">Цветные пятна</string>
+    <string name="GhostGlassBgPick">Свои обои — выбрать фото</string>
+    <string name="GhostGlassRestart">Чтобы применить оформление полностью, Telegraher нужно перезапустить.</string>
+    <string name="GhostGlassRestartNow">Перезапустить</string>
+    <string name="GhostGlassLater">Позже</string>
 </resources>

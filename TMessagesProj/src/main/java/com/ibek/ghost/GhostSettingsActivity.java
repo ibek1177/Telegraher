@@ -93,6 +93,19 @@ public class GhostSettingsActivity extends BaseFragment {
         toolsHeader.setText(LocaleController.getString(R.string.GhostTools));
         list.addView(toolsHeader);
 
+        // стиль iOS · стекло
+        TextCheckCell glassCell = new TextCheckCell(context);
+        glassCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        glassCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostGlass), LocaleController.getString(R.string.GhostGlassInfo),
+                Glass.active, true, true);
+        glassCell.setOnClickListener(v -> {
+            Glass.setOn(!Glass.active);
+            glassCell.setChecked(Glass.active);
+            askRestart();
+        });
+        list.addView(glassCell);
+        addTool(context, list, R.string.GhostGlassBg, R.drawable.msg_background, true, this::chooseGlassBackground);
+
         TextCheckCell hdCell = new TextCheckCell(context);
         hdCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         hdCell.setTextAndValueAndCheck(LocaleController.getString(R.string.GhostMaxPhoto), LocaleController.getString(R.string.GhostMaxPhotoInfo),
@@ -260,6 +273,89 @@ public class GhostSettingsActivity extends BaseFragment {
         });
         optionCells.add(cell);
         list.addView(cell);
+    }
+
+    private static final int PICK_GLASS_BG = 7701;
+
+    private void chooseGlassBackground() {
+        if (getParentActivity() == null) return;
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+        b.setTitle(LocaleController.getString(R.string.GhostGlassBg));
+        b.setItems(new CharSequence[]{
+                LocaleController.getString(R.string.GhostGlassBgBlobs),
+                LocaleController.getString(R.string.GhostGlassBgPick)
+        }, (d, which) -> {
+            if (which == 0) {
+                Glass.setBgMode(0);
+                askRestart();
+            } else {
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                    i.setType("image/*");
+                    startActivityForResult(i, PICK_GLASS_BG);
+                } catch (Throwable t) {
+                    org.telegram.messenger.FileLog.e(t);
+                }
+            }
+        });
+        showDialog(b.create());
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode != PICK_GLASS_BG || resultCode != android.app.Activity.RESULT_OK || data == null || data.getData() == null) return;
+        final android.net.Uri uri = data.getData();
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            boolean ok = false;
+            try (java.io.InputStream in = org.telegram.messenger.ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
+                 java.io.OutputStream out = new java.io.FileOutputStream(Glass.wallpaperFile())) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0) out.write(buf, 0, n);
+                ok = true;
+            } catch (Throwable t) {
+                org.telegram.messenger.FileLog.e(t);
+            }
+            final boolean fok = ok;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                if (fok) {
+                    Glass.setBgMode(1);
+                    if (!Glass.active) Glass.setOn(true);
+                    askRestart();
+                }
+            });
+        });
+    }
+
+    /** тема и обои кэшируются при запуске — для полного применения перезапускаем приложение */
+    private void askRestart() {
+        if (getParentActivity() == null) return;
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+        b.setTitle(LocaleController.getString(R.string.GhostGlass));
+        b.setMessage(LocaleController.getString(R.string.GhostGlassRestart));
+        b.setPositiveButton(LocaleController.getString(R.string.GhostGlassRestartNow), (d, w) -> restartApp());
+        b.setNegativeButton(LocaleController.getString(R.string.GhostGlassLater), null);
+        showDialog(b.create());
+    }
+
+    private void restartApp() {
+        android.app.Activity a = getParentActivity();
+        if (a == null) return;
+        try {
+            android.content.Intent launch = a.getPackageManager().getLaunchIntentForPackage(a.getPackageName());
+            if (launch != null) {
+                launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                android.app.PendingIntent pi = android.app.PendingIntent.getActivity(a, 7702, launch,
+                        android.app.PendingIntent.FLAG_CANCEL_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+                android.app.AlarmManager am = (android.app.AlarmManager) a.getSystemService(Context.ALARM_SERVICE);
+                am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 300, pi);
+            }
+        } catch (Throwable t) {
+            org.telegram.messenger.FileLog.e(t);
+        }
+        a.finishAffinity();
+        Runtime.getRuntime().exit(0);
     }
 
     private void addTool(Context context, LinearLayout list, int title, int icon, boolean divider, Runnable action) {

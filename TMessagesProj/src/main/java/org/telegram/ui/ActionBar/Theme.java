@@ -9619,6 +9619,11 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        if (com.ibek.ghost.Glass.active) {
+            // ghost: «Стиль iOS · стекло» — прозрачные пузырьки и светлый текст
+            int g = com.ibek.ghost.Glass.override(key);
+            if (g != com.ibek.ghost.Glass.NONE) return g;
+        }
         if (!ignoreAnimation && animatingColors != null) {
             int index = animatingColors.indexOfKey(key);
             if (index >= 0) {
@@ -10466,6 +10471,10 @@ public class Theme {
     }
 
     public static Drawable getCachedWallpaperNonBlocking() {
+        if (com.ibek.ghost.Glass.active) {
+            Drawable g = com.ibek.ghost.Glass.wallpaper();
+            if (g != null) return g;
+        }
         if (themedWallpaper != null) {
             return themedWallpaper;
         } else {

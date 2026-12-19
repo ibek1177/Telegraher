@@ -3768,6 +3768,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (!visibleOnScreen) {
             return;
         }
+        if (com.ibek.ghost.Glass.active && translationX == 0) {
+            com.ibek.ghost.Glass.drawCard(canvas, this); // ghost: стеклянная карточка чата
+        }
 
         boolean needInvalidate = false;
 
@@ -4768,7 +4771,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !com.ibek.ghost.Glass.active) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
