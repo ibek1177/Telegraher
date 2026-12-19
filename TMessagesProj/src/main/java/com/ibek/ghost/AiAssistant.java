@@ -35,7 +35,9 @@ import java.util.concurrent.CountDownLatch;
  */
 public class AiAssistant {
 
-    public static final String DEFAULT_MODEL = "llama-3.3-70b-versatile";
+    public static final String DEFAULT_MODEL = "openai/gpt-oss-120b";
+    /** у бесплатного Groq лимит считается на каждую модель отдельно — при лимите/недоступности идём по списку */
+    private static final String[] MODELS = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"};
     public static final String MARKER = " 🤖";
     public static final String DEFAULT_STOP = "срочно, позвони, перезвони, деньги, займи, переведи, карта, пароль, код";
 
@@ -328,6 +330,52 @@ public class AiAssistant {
         return sb.toString();
     }
 
+    /** убираем «размышления» моделей (<think>…</think>) */
+    private static String cleanAnswer(String t) {
+        if (t == null) return "";
+        t = t.replaceAll("(?s)<think>.*?</think>", "");
+        int open = t.indexOf("<think>");
+        if (open >= 0) t = t.substring(0, open);
+        return t.trim();
+    }
+
+    private static volatile int modelIndex;
+    private static volatile long modelIndexDay;
+
+    /** запрос к Groq; если модель упёрлась в лимит или её нет — пробуем следующую (до конца суток помним) */
+    private static JSONObject postWithFallback(JSONObject req) throws Exception {
+        long day = System.currentTimeMillis() / 86_400_000L;
+        if (day != modelIndexDay) {
+            modelIndexDay = day;
+            modelIndex = 0;
+        }
+        Exception last = null;
+        String own = prefs().getString("model", "");
+        for (int attempt = 0; attempt < MODELS.length; attempt++) {
+            int idx = (modelIndex + attempt) % MODELS.length;
+            String m = !TextUtils.isEmpty(own) && attempt == 0 ? own : MODELS[idx];
+            req.put("model", m);
+            req.remove("reasoning_effort");
+            if (m.startsWith("openai/gpt-oss")) {
+                req.put("reasoning_effort", "low");
+            }
+            try {
+                JSONObject resp = new JSONObject(post(req.toString()));
+                if (attempt > 0 && TextUtils.isEmpty(own)) modelIndex = idx;
+                String c = resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
+                if (!cleanAnswer(c).isEmpty()) return resp;
+                last = new Exception("empty answer from " + m);
+            } catch (Exception e) {
+                last = e;
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                boolean tryNext = msg.contains("HTTP 429") || msg.contains("HTTP 404") || msg.contains("HTTP 400")
+                        || msg.contains("HTTP 503") || msg.contains("HTTP 500") || msg.contains("model");
+                if (!tryNext) throw e;
+            }
+        }
+        throw last != null ? last : new Exception("no models");
+    }
+
     public interface Result {
         void done(String text, String error);
     }
@@ -361,24 +409,24 @@ public class AiAssistant {
                 }
                 boolean formal = formalHere(account, dialogId);
                 JSONObject req = new JSONObject();
-                req.put("model", model());
+                req.put("model", MODELS[0]);
                 req.put("temperature", 0.8);
-                req.put("max_tokens", 300);
+                req.put("max_tokens", 1200);
                 JSONArray msgs = new JSONArray();
                 msgs.put(new JSONObject().put("role", "system").put("content", buildSystem(myName, partner, samples, formal, dialogId < 0)));
                 msgs.put(new JSONObject().put("role", "user").put("content",
                         "Переписка (последние сообщения):\n" + chat + "\nНапиши следующее сообщение от «Я»."));
                 req.put("messages", msgs);
-                JSONObject resp = new JSONObject(post(req.toString()));
-                text = resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+                JSONObject resp = postWithFallback(req);
+                text = cleanAnswer(resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
                 if (hasMat(text)) {
                     // вторая попытка с жёстким требованием, если модель всё-таки выругалась
                     msgs.put(new JSONObject().put("role", "assistant").put("content", text));
                     msgs.put(new JSONObject().put("role", "user").put("content",
                             "В ответе есть грубые или нецензурные слова. Перепиши вежливо и культурно, без мата, сохранив смысл. Выведи только текст."));
                     req.put("temperature", 0.4);
-                    resp = new JSONObject(post(req.toString()));
-                    text = resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+                    resp = postWithFallback(req);
+                    text = cleanAnswer(resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
                     if (hasMat(text)) text = maskMat(text);
                     censored = true;
                 }
