@@ -256,7 +256,8 @@ public class Glass {
 
     public static void drawCard(Canvas canvas, View cell) {
         float r = AndroidUtilities.dp(18);
-        cardRect.set(AndroidUtilities.dp(8), AndroidUtilities.dp(3), cell.getWidth() - AndroidUtilities.dp(8), cell.getHeight() - AndroidUtilities.dp(3));
+        // зазор между карточками ~3dp, как в iOS
+        cardRect.set(AndroidUtilities.dp(8), AndroidUtilities.dp(1.5f), cell.getWidth() - AndroidUtilities.dp(8), cell.getHeight() - AndroidUtilities.dp(1.5f));
         canvas.drawRoundRect(cardRect, r, r, cardFill);
         canvas.drawRoundRect(cardRect, r, r, cardStroke);
     }
