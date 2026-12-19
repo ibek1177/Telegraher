@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AccountInstance;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
@@ -421,11 +422,18 @@ public class AutoReply {
 
     /** Вызывается для каждой пачки новых входящих сообщений */
     public static void onNewMessages(int account, ArrayList<MessageObject> messages) {
+        if (messages == null || messages.isEmpty() || !activeNow()) {
+            return;
+        }
+        // не держим главный поток: проверки базы и отправка — в фоне
+        final ArrayList<MessageObject> copy = new ArrayList<>(messages);
+        final boolean appOnScreen = !ApplicationLoader.mainInterfacePaused;
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> handle(account, copy, appOnScreen));
+    }
+
+    private static synchronized void handle(int account, ArrayList<MessageObject> messages, boolean appOnScreen) {
         try {
-            if (messages == null || messages.isEmpty() || !activeNow()) {
-                return;
-            }
-            if (onlyOffline() && !ApplicationLoader.mainInterfacePaused) {
+            if (onlyOffline() && appOnScreen) {
                 return; // ты сейчас в приложении
             }
             int now = ConnectionsManager.getInstance(account).getCurrentTime();
@@ -439,12 +447,31 @@ public class AutoReply {
                 if (!DialogObject.isUserDialog(did) || done.contains(did)) {
                     continue;
                 }
+                // одно и то же сообщение приходит и пушем, и по сети — отвечаем один раз
+                String seenKey = "seen_" + account + "_" + did;
+                if (m.getId() > 0 && m.getId() <= prefs().getInt(seenKey, 0)) {
+                    continue;
+                }
+                if (m.getId() > 0) {
+                    prefs().edit().putInt(seenKey, m.getId()).apply();
+                }
                 int date = m.messageOwner.date;
                 if (date < enabledAt || now - date > 12 * 3600) {
                     continue; // старьё, пришедшее после долгого офлайна
                 }
                 MessagesController mc = MessagesController.getInstance(account);
                 TLRPC.User u = mc.getUser(did);
+                if (u == null) {
+                    // приложение разбудил пуш — пользователи ещё не загружены в память, берём из базы
+                    try {
+                        u = org.telegram.messenger.MessagesStorage.getInstance(account).getUserSync(did);
+                        if (u != null) {
+                            final TLRPC.User fu = u;
+                            AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account).putUser(fu, true));
+                        }
+                    } catch (Throwable ignore) {
+                    }
+                }
                 if (u == null || u.bot || u.self || UserObject.isReplyUser(u) || u.id == 777000 || UserObject.isDeleted(u)) {
                     continue;
                 }
@@ -491,8 +518,10 @@ public class AutoReply {
                 }
                 done.add(did);
                 prefs().edit().putLong(key, System.currentTimeMillis()).apply();
-                SendMessagesHelper.SendMessageParams p = SendMessagesHelper.SendMessageParams.of(text, did);
-                AccountInstance.getInstance(account).getSendMessagesHelper().sendMessage(p);
+                final String ftext = text;
+                final long fdid2 = did;
+                AndroidUtilities.runOnUIThread(() -> AccountInstance.getInstance(account).getSendMessagesHelper()
+                        .sendMessage(SendMessagesHelper.SendMessageParams.of(ftext, fdid2)));
                 addLog(account, did, text);
             }
         } catch (Throwable t) {

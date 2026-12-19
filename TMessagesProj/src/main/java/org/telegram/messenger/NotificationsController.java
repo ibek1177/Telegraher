@@ -1007,9 +1007,8 @@ public class NotificationsController extends BaseController implements Notificat
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
-        if (!isFcm) {
-            com.ibek.ghost.AutoReply.onNewMessages(currentAccount, messageObjects); // ghost: автоответчик
-        }
+        // ghost: автоответчик — и для сообщений из пуша (приложение в фоне/закрыто), повторы отсекаются по id
+        com.ibek.ghost.AutoReply.onNewMessages(currentAccount, messageObjects);
 
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {
