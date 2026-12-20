@@ -74,11 +74,11 @@ public class Glass {
         if (colors == null) {
             SparseIntArray c = new SparseIntArray();
             // пузырьки: оба прозрачные, исходящие чуть светлее
-            c.put(Theme.key_chat_inBubble, 0x2EFFFFFF);
-            c.put(Theme.key_chat_inBubbleSelected, 0x47FFFFFF);
+            c.put(Theme.key_chat_inBubble, 0x6B141A2A); // тёмное стекло — белый текст читается и на светлых обоях
+            c.put(Theme.key_chat_inBubbleSelected, 0x8C141A2A);
             c.put(Theme.key_chat_inBubbleShadow, 0x00000000);
-            c.put(Theme.key_chat_outBubble, 0x4AFFFFFF);
-            c.put(Theme.key_chat_outBubbleSelected, 0x66FFFFFF);
+            c.put(Theme.key_chat_outBubble, 0x80223D6B); // исходящие — чуть светлее и голубее
+            c.put(Theme.key_chat_outBubbleSelected, 0x9E223D6B);
             c.put(Theme.key_chat_outBubbleShadow, 0x00000000);
             c.put(Theme.key_chat_outBubbleGradient1, 0x00000000);
             c.put(Theme.key_chat_outBubbleGradient2, 0x00000000);
