@@ -181,9 +181,13 @@ public class AboutLinkCell extends FrameLayout {
         showMoreBackgroundDrawable = context.getResources().getDrawable(R.drawable.gradient_left).mutate();
         showMoreBackgroundDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         if (com.ibek.ghost.Glass.active) {
-            showMoreBackgroundDrawable.setAlpha(0); // ghost: подложка «ещё» на стекле выглядит тёмной чёрточкой
+            // ghost: на стекле градиент выглядит тёмной чёрточкой — вместо него плотная «таблетка»,
+            // чтобы «ещё» не налезало на текст при длинном «О себе»
+            showMoreTextBackgroundView.setBackground(Theme.createRoundRectDrawable(dp(12), 0xE6182030));
+            showMoreTextView.setPadding(dp(8), dp(1), dp(8), dp(1));
+        } else {
+            showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
         }
-        showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
         showMoreTextBackgroundView.setPadding(
             showMoreTextBackgroundView.getPaddingLeft() + dp(4),
             dp(1),
