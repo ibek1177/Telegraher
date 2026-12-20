@@ -135,6 +135,9 @@ public class AboutLinkCell extends FrameLayout {
         Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), PorterDuff.Mode.SRC_ATOP));
         bottomShadow.setBackground(shadowDrawable);
+        if (com.ibek.ghost.Glass.active) {
+            bottomShadow.setAlpha(0f); // ghost: на стекле эта тень рисуется чёрной полосой
+        }
         addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 12, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
 
         addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.FILL_HORIZONTAL));
@@ -618,7 +621,7 @@ public class AboutLinkCell extends FrameLayout {
                     container.setBackground(rippleBackground);
                 }
                 showMoreTextBackgroundView.setAlpha(1f - expandT);
-                bottomShadow.setAlpha((float) Math.pow(1f - expandT, 2f));
+                bottomShadow.setAlpha(com.ibek.ghost.Glass.active ? 0f : (float) Math.pow(1f - expandT, 2f));
 
                 updateHeight();
                 container.invalidate();

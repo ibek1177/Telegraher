@@ -120,7 +120,8 @@ public class Glass {
             c.put(Theme.key_actionBarDefault, 0x4D101420);
             c.put(Theme.key_chat_messagePanelBackground, 0x59101420);
             c.put(Theme.key_chat_topPanelBackground, 0x59101420);
-            c.put(Theme.key_actionBarDefaultSubmenuBackground, 0xE6182030);
+            c.put(Theme.key_actionBarDefaultSubmenuBackground, 0xCC182030);
+            c.put(Theme.key_windowBackgroundGrayShadow, 0x00000000);
             colors = c;
         }
         return colors;

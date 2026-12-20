@@ -957,7 +957,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (com.ibek.ghost.Glass.active && !inPreviewMode) {
                 // ghost: стеклянный стиль — цветные пятна или свои обои под списком чатов
                 com.ibek.ghost.Glass.drawBackground(canvas, this);
-                actionBarDefaultPaint.setColor(0x2E101420);
+                actionBarDefaultPaint.setColor(0x14101420);
             }
             if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
                 blur3_InvalidateBlur();
