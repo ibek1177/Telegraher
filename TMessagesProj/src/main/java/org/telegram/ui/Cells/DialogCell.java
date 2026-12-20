@@ -521,6 +521,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public boolean useForceThreeLines;
     public boolean useSeparator;
+    /** ghost: стеклянная карточка — только в списке чатов и в «Все аккаунты», не в профиле/поиске/превью */
+    public boolean ghostGlassCard;
     public boolean fullSeparator;
     public boolean fullSeparator2;
 
@@ -3768,7 +3770,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (!visibleOnScreen) {
             return;
         }
-        if (com.ibek.ghost.Glass.active && translationX == 0) {
+        if (com.ibek.ghost.Glass.active && translationX == 0 && (parentFragment != null || ghostGlassCard)) {
             com.ibek.ghost.Glass.drawCard(canvas, this); // ghost: стеклянная карточка чата
         }
 
@@ -4771,7 +4773,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator && !com.ibek.ghost.Glass.active) {
+        if (useSeparator && !(com.ibek.ghost.Glass.active && (parentFragment != null || ghostGlassCard))) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;

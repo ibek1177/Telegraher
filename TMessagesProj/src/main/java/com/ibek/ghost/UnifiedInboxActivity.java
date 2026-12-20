@@ -385,6 +385,7 @@ public class UnifiedInboxActivity extends BaseFragment implements NotificationCe
             super(context);
             setWillNotDraw(false);
             cell = new DialogCell(null, context, false, false, account, null);
+            cell.ghostGlassCard = true;
             addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
