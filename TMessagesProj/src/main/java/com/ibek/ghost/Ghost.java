@@ -31,6 +31,7 @@ public class Ghost {
     public static final String KEY_STORIES = "hide_stories";
     public static final String KEY_CONTENTS = "hide_contents";
     public static final String KEY_READ_ON_REPLY = "read_on_reply";
+    public static final String KEY_HIDE_ARCHIVED = "hide_archived_in_folders";
     public static final String KEY_HIDE_ALL_TAB = "hide_all_tab";
     public static final String KEY_EDIT_HISTORY = "edit_history";
     public static final String KEY_APP_TITLE = "app_title";
@@ -44,6 +45,7 @@ public class Ghost {
     public static volatile boolean hideContents;
     public static volatile boolean readOnReply;
     public static volatile boolean hideAllTab;
+    public static volatile boolean hideArchivedInFolders;
     public static volatile boolean editHistory;
     /** Название приложения в шапке (любое, что впишет пользователь) */
     public static volatile String appTitle = DEFAULT_APP_TITLE;
@@ -68,6 +70,7 @@ public class Ghost {
         hideStories = p.getBoolean(KEY_STORIES, true);
         hideContents = p.getBoolean(KEY_CONTENTS, true);
         readOnReply = p.getBoolean(KEY_READ_ON_REPLY, true);
+        hideArchivedInFolders = p.getBoolean(KEY_HIDE_ARCHIVED, true);
         hideAllTab = p.getBoolean(KEY_HIDE_ALL_TAB, false);
         editHistory = p.getBoolean(KEY_EDIT_HISTORY, true);
         String t = p.getString(KEY_APP_TITLE, DEFAULT_APP_TITLE);
@@ -139,6 +142,7 @@ public class Ghost {
             case KEY_CONTENTS: return hideContents;
             case KEY_READ_ON_REPLY: return readOnReply;
             case KEY_HIDE_ALL_TAB: return hideAllTab;
+            case KEY_HIDE_ARCHIVED: return hideArchivedInFolders;
             case KEY_EDIT_HISTORY: return editHistory;
             default: return false;
         }
@@ -209,6 +213,15 @@ public class Ghost {
         load();
         if (key.equals(KEY_ENABLED) && value && hideOnline) {
             goOffline(-1, 0);
+        }
+        if (key.equals(KEY_HIDE_ARCHIVED)) {
+            for (int account : org.telegram.messenger.SharedConfig.activeAccounts) {
+                org.telegram.messenger.MessagesController.getInstance(account).sortDialogs(null);
+                org.telegram.messenger.NotificationCenter.getInstance(account).postNotificationName(
+                        org.telegram.messenger.NotificationCenter.dialogsNeedReload);
+                org.telegram.messenger.MessagesStorage storage = org.telegram.messenger.MessagesStorage.getInstance(account);
+                storage.getStorageQueue().postRunnable(() -> storage.resetAllUnreadCounters(false));
+            }
         }
         if (key.equals(KEY_HIDE_ALL_TAB)) {
             // перерисовать панель папок во всех аккаунтах

@@ -3739,7 +3739,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         filter = getMessagesController().getDialogFilters().get(tabView.getId());
                         if (filter != null) {
                             for (int i = 0; i < dialogs.size(); i++) {
-                                if (!filter.includesDialog(getAccountInstance(), dialogs.get(i).id)) {
+                                if (!filter.isVisibleInFolder(getAccountInstance(), dialogs.get(i).id, dialogs.get(i))) {
                                     dialogs.remove(i);
                                     i--;
                                 }
@@ -13978,6 +13978,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             Bundle args = new Bundle();
             presentFragment(new GroupCreateActivity(args));
         });
+        if (folderId == 0 && !onlySelect && isMainDialogList()) {
+            io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> {
+                Bundle args = new Bundle();
+                args.putInt("folderId", 1);
+                presentFragment(new DialogsActivity(args));
+            });
+        }
         io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());

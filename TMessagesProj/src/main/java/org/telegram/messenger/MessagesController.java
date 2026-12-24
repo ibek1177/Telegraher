@@ -1293,6 +1293,15 @@ public class MessagesController extends BaseController implements NotificationCe
         public int localId = dialogFilterPointer++;
         public boolean locked;
 
+        // Keep local visibility separate from synced folder membership.
+        public boolean isVisibleInFolder(AccountInstance accountInstance, long dialogId, TLRPC.Dialog d) {
+            if (d.folder_id == 1 && com.ibek.ghost.Ghost.hideArchivedInFolders) {
+                return false;
+            }
+            return !com.ibek.ghost.HiddenChats.isHidden(accountInstance.getCurrentAccount(), d.id)
+                    && includesDialog(accountInstance, dialogId, d);
+        }
+
         public boolean includesDialog(AccountInstance accountInstance, long dialogId) {
             MessagesController messagesController = accountInstance.getMessagesController();
             TLRPC.Dialog dialog = messagesController.dialogs_dict.get(dialogId);
@@ -22065,7 +22074,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         dialogId = encryptedChat.user_id;
                     }
                 }
-                if (filter.includesDialog(getAccountInstance(), dialogId, d)) {
+                if (filter.isVisibleInFolder(getAccountInstance(), dialogId, d)) {
                     if (canAddToForward(d)) {
                         dialogsForward.add(d);
                     }
@@ -22264,9 +22273,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0, N = allDialogs.size(); a < N; a++) {
                     final TLRPC.Dialog d = allDialogs.get(a);
                     final boolean isCommunity = d instanceof TLRPC.TL_dialogCommunity;
-                    if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, d.id)) {
-                        continue;
-                    }
                     if (d instanceof TLRPC.TL_dialog || isCommunity) {
                         long dialogId = d.id;
                         if (isCommunity) {
@@ -22282,7 +22288,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                 dialogId = encryptedChat.user_id;
                             }
                         }
-                        if (sortingDialogFilter.includesDialog(getAccountInstance(), dialogId, d)) {
+                        if (sortingDialogFilter.isVisibleInFolder(getAccountInstance(), dialogId, d)) {
                             if (canAddToForward(d)) {
                                 dialogsForward.add(d);
                             }

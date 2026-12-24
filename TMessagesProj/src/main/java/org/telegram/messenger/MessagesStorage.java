@@ -2940,6 +2940,10 @@ public class MessagesStorage extends BaseController {
                         flags |= MessagesController.DIALOG_FILTER_FLAG_ONLY_ARCHIVED;
                     }
                 }
+                final boolean hideArchived = isFilter && com.ibek.ghost.Ghost.hideArchivedInFolders;
+                if (hideArchived) {
+                    flags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED;
+                }
                 int unreadCount = 0;
                 if ((flags & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_ONLY_ARCHIVED) == 0) {
@@ -3014,16 +3018,23 @@ public class MessagesStorage extends BaseController {
 
                 if (!isArchive && (flags & MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) == MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) {
                     unreadCount += communities[0][0];
-                    unreadCount += communities[1][0];
+                    if (!hideArchived) {
+                        unreadCount += communities[1][0];
+                    }
                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) == 0) {
                         unreadCount += communities[0][1];
-                        unreadCount += communities[1][1];
+                        if (!hideArchived) {
+                            unreadCount += communities[1][1];
+                        }
                     }
                 }
 
                 if (filter != null) {
                     for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                         long did = filter.alwaysShow.get(b);
+                        if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                            continue;
+                        }
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
                                 LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
@@ -3076,6 +3087,9 @@ public class MessagesStorage extends BaseController {
                     }
                     for (int b = 0, N2 = filter.neverShow.size(); b < N2; b++) {
                         long did = filter.neverShow.get(b);
+                        if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                            continue;
+                        }
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
                                 LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
@@ -6276,6 +6290,10 @@ public class MessagesStorage extends BaseController {
                     flags |= MessagesController.DIALOG_FILTER_FLAG_ONLY_ARCHIVED;
                 }
             }
+            final boolean hideArchived = isFilter && com.ibek.ghost.Ghost.hideArchivedInFolders;
+            if (hideArchived) {
+                flags |= MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED;
+            }
             if (read) {
                 if ((flags & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_ONLY_ARCHIVED) == 0) {
@@ -6358,16 +6376,23 @@ public class MessagesStorage extends BaseController {
 
                 if (!isArchive && (flags & MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) == MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) {
                     unreadCount -= communities[0][0];
-                    unreadCount -= communities[1][0];
+                    if (!hideArchived) {
+                        unreadCount -= communities[1][0];
+                    }
                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) == 0) {
                         unreadCount -= communities[0][1];
-                        unreadCount -= communities[1][1];
+                        if (!hideArchived) {
+                            unreadCount -= communities[1][1];
+                        }
                     }
                 }
 
                 if (filter != null) {
                     for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                         long did = filter.alwaysShow.get(b);
+                        if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                            continue;
+                        }
                         if (DialogObject.isUserDialog(did)) {
                             for (int i = 0; i < 2; i++) {
                                 LongSparseArray<TLRPC.User> dict = i == 0 ? usersDict : encUsersDict;
@@ -6420,6 +6445,9 @@ public class MessagesStorage extends BaseController {
                     }
                     for (int b = 0, N2 = filter.neverShow.size(); b < N2; b++) {
                         long did = filter.neverShow.get(b);
+                        if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                            continue;
+                        }
                         if (dialogsToUpdateMentions != null && dialogsToUpdateMentions.indexOfKey(did) >= 0 && mutedDialogs.indexOfKey(did) < 0) {
                             continue;
                         }
@@ -6557,10 +6585,14 @@ public class MessagesStorage extends BaseController {
 
                 if (!isArchive && (flags & MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) == MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) {
                     unreadCount += communities[0][0];
-                    unreadCount += communities[1][0];
+                    if (!hideArchived) {
+                        unreadCount += communities[1][0];
+                    }
                     if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) == 0) {
                         unreadCount += communities[0][1];
-                        unreadCount += communities[1][1];
+                        if (!hideArchived) {
+                            unreadCount += communities[1][1];
+                        }
                     }
                 }
 
@@ -6569,6 +6601,9 @@ public class MessagesStorage extends BaseController {
                         if ((flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && dialogsToUpdateMentions != null) {
                             for (int b = 0, N2 = dialogsToUpdateMentions.size(); b < N2; b++) {
                                 long did = dialogsToUpdateMentions.keyAt(b);
+                                if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                                    continue;
+                                }
                                 if (com.ibek.ghost.HiddenChats.isHidden(currentAccount, did)) {
                                     continue;
                                 }
@@ -6589,6 +6624,9 @@ public class MessagesStorage extends BaseController {
                         }
                         for (int b = 0, N2 = filter.alwaysShow.size(); b < N2; b++) {
                             long did = filter.alwaysShow.get(b);
+                            if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                                continue;
+                            }
                             if (newUnreadDialogs.indexOfKey(did) < 0) {
                                 continue;
                             }
@@ -6656,6 +6694,9 @@ public class MessagesStorage extends BaseController {
                     }
                     for (int b = 0, N2 = filter.neverShow.size(); b < N2; b++) {
                         long did = filter.neverShow.get(b);
+                        if (hideArchived && archivedDialogs.indexOfKey(did) >= 0) {
+                            continue;
+                        }
                         if (DialogObject.isUserDialog(did)) {
                             TLRPC.User user = usersDict.get(did);
                             if (user != null) {

@@ -524,7 +524,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                         dialogId = encryptedChat.user_id;
                     }
                 }
-                if (!folder.includesDialog(getAccountInstance(), dialogId, dialog)) {
+                if (!folder.isVisibleInFolder(getAccountInstance(), dialogId, dialog)) {
                     continue;
                 }
             }

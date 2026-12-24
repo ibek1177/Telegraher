@@ -81,7 +81,8 @@ public class GhostSettingsActivity extends BaseFragment {
         extraHeader.setText(LocaleController.getString(R.string.GhostExtras));
         list.addView(extraHeader);
         addExtra(context, list, Ghost.KEY_EDIT_HISTORY, R.string.GhostEditHistory, R.string.GhostEditHistoryInfo, true);
-        addExtra(context, list, Ghost.KEY_HIDE_ALL_TAB, R.string.GhostHideAllTab, R.string.GhostHideAllTabInfo, false);
+        addExtra(context, list, Ghost.KEY_HIDE_ALL_TAB, R.string.GhostHideAllTab, R.string.GhostHideAllTabInfo, true);
+        addExtra(context, list, Ghost.KEY_HIDE_ARCHIVED, R.string.GhostHideArchived, R.string.GhostHideArchivedInfo, false);
 
         TextInfoPrivacyCell extraInfo = new TextInfoPrivacyCell(context);
         extraInfo.setText(LocaleController.getString(R.string.GhostExtrasInfo));

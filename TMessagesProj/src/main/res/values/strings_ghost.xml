@@ -36,6 +36,8 @@
     <string name="GhostEditHistoryInfo">Сохранять исходный текст отредактированных сообщений</string>
     <string name="GhostHideAllTab">Скрыть вкладку «Все чаты»</string>
     <string name="GhostHideAllTabInfo">Если есть свои папки, первой будет ваша папка</string>
+    <string name="GhostHideArchived">Скрывать архивные чаты в папках</string>
+    <string name="GhostHideArchivedInfo">Даже если вы добавили чат вручную. Открыть архив можно через меню ⋮ в списке чатов.</string>
     <string name="GhostExtrasInfo">Эти настройки работают и без режима призрака. Историю правок смотрите так: зажмите сообщение с пометкой «изменено» → «История правок».</string>
     <string name="GhostEditHistoryMenu">История правок</string>
     <string name="GhostEditHistoryVersion">Версия %1$d · %2$s</string>
