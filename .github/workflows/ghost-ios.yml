@@ -5,7 +5,37 @@ on:
 permissions:
   contents: read
 jobs:
+  swift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Validate the pinned sources and parse the patched Swift files
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc --version
+          kit="$PWD/ios"
+          revision="$(cat "$kit/revision.txt")"
+          git init -q Telegram-iOS
+          cd Telegram-iOS
+          git remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git fetch --filter=blob:none --no-tags --depth=1 origin "$revision"
+          python3 -c 'import json,sys; print("\n".join("/"+p for p in json.load(open(sys.argv[1]))))' "$kit/changes.json" | git sparse-checkout set --no-cone --stdin
+          git checkout -q --detach FETCH_HEAD
+          python3 "$kit/apply.py" "$PWD"
+          python3 -m py_compile build-system/Make/Make.py
+          mapfile -t sources < <(git diff --name-only -- '*.swift')
+          test "${#sources[@]}" -gt 0
+          for f in "${sources[@]}"; do
+            echo "Checking $f"
+            swiftc -frontend -parse "$f"
+          done
   ios:
+    needs: swift
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
