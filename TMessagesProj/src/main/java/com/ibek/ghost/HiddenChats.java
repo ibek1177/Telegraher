@@ -104,6 +104,9 @@ public class HiddenChats {
     }
 
     private static void refresh(int account) {
+        // Rebuild folder badges even if the dialog's read state hasn't changed.
+        org.telegram.messenger.MessagesStorage storage = org.telegram.messenger.MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> storage.resetAllUnreadCounters(false));
         AndroidUtilities.runOnUIThread(() -> {
             MessagesController.getInstance(account).sortDialogs(null);
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogsNeedReload);
