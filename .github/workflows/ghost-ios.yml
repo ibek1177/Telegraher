@@ -1,0 +1,17 @@
+name: Telegraher iOS development
+on:
+  push:
+    branches: ['build/ghost-ios-0.1']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Compile Ghost chat list modules for iOS Simulator
+        run: bash ios/check-modules.sh

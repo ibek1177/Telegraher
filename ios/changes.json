@@ -1,0 +1,113 @@
+{
+  "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift": [
+    [
+      "        super.viewDidAppear(animated)",
+      "        super.viewDidAppear(animated)\n        if case .chatList(.root) = self.location, !self.previewing, !self.isSideList {\n            TelegraherDock.install(on: self.view, archive: { [weak self] in\n                guard let self = self, let nav = self.navigationController as? NavigationController else { return }\n                let list = self.context.sharedContext.makeChatListController(context: self.context, location: .chatList(groupId: .archive), controlsHistoryPreload: false, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: false, isSideList: false)\n                list.navigationPresentation = .master\n                nav.pushViewController(list)\n            }, panel: { [weak self] sheet in\n                guard let owner = self as UIViewController?, owner.presentedViewController == nil else { return }\n                owner.present(sheet, animated: true)\n            })\n        }",
+      1
+    ]
+  ],
+  "submodules/ChatListUI/Sources/ChatListController.swift": [
+    [
+      "        super.viewDidAppear(animated)",
+      "        super.viewDidAppear(animated)\n        if case .chatList(.root) = self.location, !self.previewing, !self.isSideList {\n            TelegraherDock.install(on: self.view, archive: { [weak self] in\n                guard let self = self, let nav = self.navigationController as? NavigationController else { return }\n                let list = self.context.sharedContext.makeChatListController(context: self.context, location: .chatList(groupId: .archive), controlsHistoryPreload: false, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: false, isSideList: false)\n                list.navigationPresentation = .master\n                nav.pushViewController(list)\n            }, panel: { [weak self] sheet in\n                guard let owner = self as UIViewController?, owner.presentedViewController == nil else { return }\n                owner.present(sheet, animated: true)\n            })\n        }",
+      1
+    ],
+    [
+      "if !data.excludeArchived {",
+      "if !data.excludeArchived && !(UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true) {",
+      1
+    ]
+  ],
+  "submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift": [
+    [
+      "private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {",
+      "private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {\n    if UserDefaults.standard.bool(forKey: \"ibek.ghost.active\") && (UserDefaults.standard.object(forKey: \"ibek.ghost.typing\") as? Bool ?? true), let current = activity {\n        switch current {\n        case .typingText, .recordingVoice, .recordingInstantVideo, .choosingSticker:\n            return .complete()\n        default:\n            break\n        }\n    }",
+      1
+    ]
+  ],
+  "submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift": [
+    [
+      "updateStatus(offline: .boolFalse)",
+      "updateStatus(offline: UserDefaults.standard.bool(forKey: \"ibek.ghost.active\") && (UserDefaults.standard.object(forKey: \"ibek.ghost.presence\") as? Bool ?? true) ? .boolTrue : .boolFalse)",
+      1
+    ]
+  ],
+  "submodules/TelegramCore/Sources/TelegramEngine/Messages/ApplyMaxReadIndexInteractively.swift": [
+    [
+      "func _internal_applyMaxReadIndexInteractively(postbox: Postbox, stateManager: AccountStateManager, index: MessageIndex) -> Signal<Void, NoError> {",
+      "func _internal_applyMaxReadIndexInteractively(postbox: Postbox, stateManager: AccountStateManager, index: MessageIndex) -> Signal<Void, NoError> {\n    if index.id.peerId.namespace != Namespaces.Peer.SecretChat && UserDefaults.standard.bool(forKey: \"ibek.ghost.active\") && UserDefaults.standard.bool(forKey: \"ibek.ghost.read\") {\n        return .complete()\n    }",
+      1
+    ]
+  ],
+  "submodules/ChatListUI/Sources/Node/ChatListNodeLocation.swift": [
+    [
+      "if !filter.excludeArchived {",
+      "if !filter.excludeArchived && !(UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true) {",
+      1
+    ]
+  ],
+  "submodules/ChatListUI/Sources/TabBarChatListFilterController.swift": [
+    [
+      "if !data.excludeArchived {",
+      "if !data.excludeArchived && !(UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true) {",
+      2
+    ],
+    [
+      "let isGroupListed: Bool",
+      "if chat.groupId == Namespaces.PeerGroup.archive && (UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true) { continue }\n        let isGroupListed: Bool",
+      1
+    ]
+  ],
+  "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2PageData.swift": [
+    [
+      "ChatListItemFilterData(excludesArchived: data.excludeArchived)",
+      "ChatListItemFilterData(excludesArchived: data.excludeArchived || (UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true))",
+      1
+    ]
+  ],
+  "submodules/ChatListUI/Sources/Node/ChatListNode.swift": [
+    [
+      "ChatListItemFilterData(excludesArchived: data.excludeArchived)",
+      "ChatListItemFilterData(excludesArchived: data.excludeArchived || (UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true))",
+      1
+    ]
+  ],
+  "submodules/Postbox/Sources/ChatListViewState.swift": [
+    [
+      "enum ChatListViewSpacePinned {",
+      "import Foundation\n\nprivate let telegraherExcludePinnedArchive = (UserDefaults.standard.object(forKey: \"ibek.ghost.archive\") as? Bool ?? true)\n\nenum ChatListViewSpacePinned {",
+      1
+    ],
+    [
+      "                    let peerId = peerIds[i]",
+      "                    let peerId = peerIds[i]\n                    if asPinned && telegraherExcludePinnedArchive && postbox.chatListIndexTable.get(peerId: peerId).includedIndex(peerId: peerId)?.0 == .group(1) {\n                        continue\n                    }",
+      1
+    ],
+    [
+      "                    case let .peers(peerIds, asPinned):\n                        if let peerIndex = peerIds.firstIndex(of: index.messageIndex.id.peerId) {",
+      "                    case let .peers(peerIds, asPinned):\n                        if asPinned && telegraherExcludePinnedArchive && groupId == .group(1) { continue inner }\n                        if let peerIndex = peerIds.firstIndex(of: index.messageIndex.id.peerId) {",
+      1
+    ]
+  ],
+  "submodules/TelegramUI/Sources/AppDelegate.swift": [
+    [
+      "        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)",
+      "        // Single-app development build. Keep local account data inside the app sandbox.\n        let maybeAppGroupUrl = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)",
+      1
+    ]
+  ],
+  "Telegram/BUILD": [
+    [
+      "    <key>CFBundleDisplayName</key>\n    <string>Telegram</string>\n    <key>CFBundleIdentifier</key>\n    <string>{telegram_bundle_id}</string>\n    <key>CFBundleName</key>\n    <string>Telegram</string>",
+      "    <key>CFBundleDisplayName</key>\n    <string>Telegraher</string>\n    <key>CFBundleIdentifier</key>\n    <string>{telegram_bundle_id}</string>\n    <key>CFBundleName</key>\n    <string>Telegraher</string>",
+      1
+    ]
+  ],
+  "build-system/Make/Make.py": [
+    [
+      "        combined_arguments += ['build']\n\n        if self.lock:",
+      "        combined_arguments += ['build', '--//Telegram:disableExtensions', '--//Telegram:disableProvisioningProfiles', '--features=disable_legacy_signing']\n\n        if self.lock:",
+      1
+    ]
+  ]
+}
