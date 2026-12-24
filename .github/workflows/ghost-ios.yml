@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
