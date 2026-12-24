@@ -11,11 +11,6 @@ git remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
 git fetch --depth=1 origin "$revision"
 git checkout -q --detach FETCH_HEAD
 python3 "$kit/apply.py" "$PWD"
-xcodebuild -version
-git diff --name-only | while IFS= read -r f; do
-    if [[ "$f" == *.swift ]]; then xcrun swiftc -frontend -parse "$f"; fi
-done
-echo 'Swift syntax passed'
 python3 - <<'PY'
 import json,subprocess,pathlib
 p=pathlib.Path
@@ -34,6 +29,8 @@ PY
 dev="$(cat .ghost-xcode)"
 if [[ -n "$dev" ]]; then export DEVELOPER_DIR="$dev"; fi
 xcodebuild -version
+xcrun --sdk iphonesimulator --show-sdk-version
+df -h "$PWD"
 git diff --name-only | while IFS= read -r f; do
     if [[ "$f" == *.swift ]]; then xcrun swiftc -frontend -parse "$f"; fi
 done
@@ -45,4 +42,6 @@ cfg=json.load(open('build-system/template_minimal_development_configuration.json
 cfg.update(api_id='0',api_hash='0'*32,bundle_id='org.ibek.telegraher',team_id='0000000000')
 with open('.ghost-module.json','w') as fd: json.dump(cfg,fd)
 PY
-python3 build-system/Make/Make.py build --buildNumber=1 --configuration=debug_sim_arm64 --configurationPath=.ghost-module.json --xcodeManagedCodesigning --target=//submodules/TelegramUI/Components/ChatList/ChatListV2Screen:ChatListV2Screen
+# An ios_framework applies the iOS target transition to its Swift dependencies.
+# Building a bare swift_library here kept the macOS target and couldn't import UIKit.
+python3 build-system/Make/Make.py build --buildNumber=1 --configuration=debug_sim_arm64 --configurationPath=.ghost-module.json --xcodeManagedCodesigning --target=//Telegram:TelegramUIFramework
